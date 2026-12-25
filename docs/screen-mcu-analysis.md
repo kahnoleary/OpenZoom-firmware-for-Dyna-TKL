@@ -73,11 +73,11 @@ Byte 2 showed no effect between 13 and 0E. The picture itself always takes 11.8 
 | | Mode | Measured | Faster? |
 |---|---|---|---|
 | Flash | 4 lines, 48 MHz (`fl_test`, `screen.c:1682`): **confirmed** | 64 KB in 3.9 ms = 17 MB/s | Clock: **unknown**, not tried. Only 2 of 16 timing settings work now, so the margin is thin |
-| PSRAM (2 MB at 0x22000000) | 4 lines, 48 MHz (`ble_psram_up`, `ble_radio.h:386`): **confirmed** | CPU at 48 MHz: burst write 21.4, word write 19.1, burst read 11.6, word read 5.9 MB/s (`docs/screen-psram.md` 6) | Clock: **unknown**. Speeds with the CPU at 96 MHz: **unknown** |
+| PSRAM (2 MB at 0x22000000) | 4 lines, 48 MHz (`ble_psram_up`, `ble_radio.h:386`): **confirmed** | CPU at 48 MHz: burst write 21.4, word write 19.1, burst read 11.6, word read 5.9 MB/s (`docs/screen-psram.md` 6) | Clock: **unknown**. CPU at 96 MHz (2026-12-25): see "The memories" under question 24 |
 
-**The PSRAM is slower to read than the flash.** Moving pictures from flash to PSRAM does not make reading them faster.
+**For the CPU the PSRAM is about as fast to read as the flash** (eight words at a time 18.6 against 17.1 MB/s, measured at 96 MHz), but it is not cached: pixel by pixel only 3.9 MB/s. So moving pictures from flash to PSRAM helps only what reads whole rows.
 
-**8. DMA and 2D help.** One DesignWare-type controller at 0x20020000. The code uses three channels, at most 4,095 items a block. **confirmed** on the module: RAM to display, PSRAM to display, RAM to PSRAM, PSRAM to RAM (test program `psram_3d_fast`, options ROWDMA and HOLEOPT; the image with both ran at 60 and 70 pictures a second; the photo that shows both switched on is not on record, so "both active" is **inferred**). Flash as a source: **unknown**, never tried.
+**8. DMA and 2D help.** One DesignWare-type controller at 0x20020000. The code uses three channels, at most 4,095 items a block. **confirmed** on the module: RAM to display, PSRAM to display, RAM to PSRAM, PSRAM to RAM (test program `psram_3d_fast`, options ROWDMA and HOLEOPT; the image with both ran at 60 and 70 pictures a second; the photo that shows both switched on is not on record, so "both active" is **inferred**). Flash as a source: **works** (2026-12-25, 64 KB to RAM at 15.9 and to PSRAM at 14.3 MB/s, data compared).
 No 2D accelerator: **confirmed absent** as far as the chip kit's drivers and the vendor's firmware show.
 
 **9. Cache.** About 4 KB in front of the flash: **confirmed** (reading again: 2 KB 0.03 ms, 4 KB 0.2 ms, 8 KB 2.8 ms). Line length: **unknown**, 32 bytes assumed below. RAM is not cached. PSRAM looks uncached (**inferred**: the test programs need no upkeep and DMA always saw fresh data). The only upkeep is switching the cache off and on around flash writes (`FL_BEGIN`, `FL_DONE`, `screen.c:719`).
@@ -90,7 +90,7 @@ No 2D accelerator: **confirmed absent** as far as the chip kit's drivers and the
 | 0x11001000 | 8 KB | fast code of the menu and the Glass/Calm pages (7,536 bytes), 388 of data | **about 268 bytes** (all 8 KB in a build without the menu) |
 | 0x11003000 | 11 KB | fast code (4,492), variables (5,908) | **732 bytes** (20 before the upload commands moved to flash) |
 | 0x11005C00 | 1 KB | clock and flash test code | 228 bytes |
-| 0x11006000 | 8 KB | stack | the menu uses 3.2 KB plus calls; 1,272 bytes were used on a theme page (measured); the deepest use is **unknown** |
+| 0x11006000 | 8 KB | stack | deepest use measured on 2026-12-25: **4,116 bytes** (menu, Bluetooth session, a theme sent over Bluetooth and over the cable); 2,324 on a theme page |
 | 0x11008000 | 5.9 KB | fast code (among it the sprite loop) and radio variables | 0 |
 | 0x11009728 | 10.2 KB | Bluetooth memory (at least 10 KB needed) | about 216 bytes |
 | 0x1100C000 | 8 KB | notifications (4 KB) and one flash sector buffer (4 KB) | shared, see below |
@@ -161,7 +161,7 @@ Overdraw is about 2 (backdrop, then a picture over it), mixed in RAM; the displa
 
 **18. Toolchain.** arm-none-eabi-gcc 15.2.0, `-mcpu=cortex-m3 -mthumb -Os -Wall -Wextra -Werror`, one source file (`build.sh:28`): **confirmed**. `-O2` only for marked functions (`TH_HOT`, `MN_HOT`, `LK_FAST`, `OZW_HOT`). In RAM: the two pixel loops, `px_puts`, menu and Glass/Calm loops, flash writers, clock test. From flash: `th_rect_paint`, the changed-row search, collecting, text, radio service. Code in RAM runs at 1 cycle an instruction, from flash at 1.8 to 2.7: measured.
 
-**19. What competes.** **confirmed**: no operating system. Interrupts: keyboard link (highest, 0x00) and radio (0x80) (`ble_radio.h:717`); the timer only ends sleep. The radio's main work runs in the main loop, `ble_service` (`ble_radio.h:1046`), at most every 0.5 ms and needed "at least every few milliseconds" (`docs/screen-bluetooth.md` 8.13). How long one pass takes: **unknown**. Drawing must keep calling `uart_rx_poll`.
+**19. What competes.** **confirmed**: no operating system. Interrupts: keyboard link (highest, 0x00) and radio (0x80) (`ble_radio.h:717`); the timer only ends sleep. The radio's main work runs in the main loop, `ble_service` (`ble_radio.h:1046`), at most every 0.5 ms and needed "at least every few milliseconds" (`docs/screen-bluetooth.md` 8.13). One pass takes 12 to 19 us on average and at most 74 us without a connection; with one, 8 of 16,600 to 20,700 passes took over 1 ms, the longest 3.0 ms (measured 2026-12-25). Drawing must keep calling `uart_rx_poll`.
 
 **20. Data from outside.** The keyboard sends checked messages over a serial link (0x35 status with Caps Lock on change, 0x38 time, 0x32 display on or off, 0x39 page keys, 0x70 to 0x7B values, texts, spectrum); the PC app can send most of them over Bluetooth: **confirmed** (`handle_frame`, `docs/protocol-specs.md`). They are handled between pieces of a drawing, never inside one, and mostly set marks for the next look (every 100 ms). So **Caps Lock can show up to 100 ms late, plus one step**: **inferred**. The album cover is drawn at once and can delay a step. The spectrum comes about 20 times a second. Time per message: **unknown**.
 
@@ -186,7 +186,34 @@ Then the same with the slow flash setting (`0x78 00 F4 06 00`): 299 ms a step. 6
 
 What is read: on the PC the real drawing code was run against a model of a 4 KB cache. The theme's pictures explain 7 ms (*Black Hole* with default options) to 14 ms (*Cataclysm*). **The rest is most likely the drawing code itself** (**inferred**): it runs from flash, and the pictures keep pushing it out of the small cache. The page menu had the same problem: 64 ms a frame with code and letters in flash, 24.5 ms after they moved to RAM and further work (`docs/ux-screen-menus.md`: measured).
 
-Order of the bottlenecks:
+**Measured on 2026-12-25** (`test/stage1.py`, cable, 96 MHz): one image runs the same drawing code from flash or from RAM. Mean ms of a step:
+
+| Theme | Code in | Step | Slowest | Search | Collect | Mix | Text | Rest | Send | Link, radio |
+|---|---|---|---|---|---|---|---|---|---|---|
+| *Black Hole*, the owner's | flash | 61.5 | 68.3 | 22.3 | 5.7 | 18.7 | 1.8 | 5.6 | 5.1 | 2.4 |
+| | RAM | **49.3** | 50.9 | 19.3 | 2.7 | 17.8 | 0.7 | 2.0 | 5.1 | 1.7 |
+| *Black Hole*, built-in | flash | 32.7 | 35.8 | 9.5 | 2.7 | 9.1 | 4.5 | 2.6 | 2.9 | 1.4 |
+| | RAM | **25.9** | 27.9 | 7.9 | 1.3 | 8.7 | 3.2 | 0.9 | 2.8 | 1.1 |
+| *Cataclysm*, built-in | flash | 67.7 | 74.6 | 22.3 | 7.1 | 18.5 | 5.3 | 6.5 | 5.3 | 2.7 |
+| | RAM | **53.3** | 56.8 | 19.3 | 3.5 | 17.6 | 3.5 | 2.2 | 5.3 | 1.9 |
+
+**The guess was only partly right.** Code in flash costs 7 to 14 ms a step, about a fifth, not 40 to 60 %. The two largest parts, search and mix, stay almost as they were. Both still wait for data: with the slow flash setting and the code in RAM they grow to 64 and 63 ms (the owner's theme). The "49 of 61 ms are waiting" above is therefore too high. On the PC a step of the built-in *Black Hole* reads 25 KB of picture to find what changed and 16 KB to mix it. Why mixing waits longer than its pictures explain is **unknown** (palettes and the backdrop are the candidates).
+
+With a Bluetooth session a step takes 0.4 to 0.8 ms longer. In the first 8 s after connecting the theme stood still for about half the time, with both themes: cause **unknown**.
+
+**Stage 2, measured on 2026-12-25** (same script with `--compare`): what changes is searched once and kept in the PSRAM, the photo is read only where the picture above lets it through, and the menu and the themes share the fast 8 KB. The pictures are the same pixel for pixel (PC replay of 71 themes).
+
+| Theme, built-in | Step before | Step now | Slowest before | Slowest now | Awake before | Awake now | Search | Mix |
+|---|---|---|---|---|---|---|---|---|
+| *Black Hole* | 32.7 | **14.5** | 35.8 | **16.4** | 68 % | **34 %** | 9.5 to 0.7 | 9.1 to 5.8 |
+| *Cataclysm* | 67.7 | **30.1** | 74.6 | **31.9** | 99 % | **64 %** | 22.3 to 2.6 | 18.5 to 12.2 |
+| *Cataclysm*, Bluetooth | | 30.3 | | 32.1 | | 65 % | | |
+
+Both hold 20.0 steps a second, *Cataclysm* reached about 15 before. In the first step round, while the changes are searched, *Cataclysm* takes 32.3 ms, slowest 38.0. Stack: at most 2,128 of 8,192 bytes. A window cost of 8 or 16 pixels instead of 32 changes less than 0.5 ms: left at 32. *Event Horizon* (its picture travels) gains nothing from the two options: 8.2 ms a step. The pause after a Bluetooth connection is still there: 8.3 steps a second in the first 8 s, cause **unknown**. The owner's own *Black Hole* has not been measured with Stage 2.
+
+**The memories**, 64 KB each, CPU at 96 MHz, MB/s: CPU reads PSRAM by eight words 18.6, by words 11.8, by pixels 3.9, by bytes 2.3; writes 21.4 in every size, but 6.0 when each pixel is on another line of the panel. DMA: PSRAM to RAM 13.8, RAM to PSRAM 21.4. A whole screen by DMA takes 4.6 ms from RAM and **9.5 ms from PSRAM** (11.1 to 17.6 while the CPU uses the PSRAM too, 9.5 while it reads flash). A window costs 8 us, 11 with a new row.
+
+Order of the bottlenecks before that measurement:
 
 | | Bottleneck | Share of a step |
 |---|---|---|
@@ -228,7 +255,5 @@ The prompt made from this: [screen-mcu-optimization-prompt.md](screen-mcu-optimi
 
 | Unknown | Changes | How to find out |
 |---|---|---|
-| Deepest stack use with the menu, a connection and an upload | RAM for 3D | the marks of `perf.h` in a menu build |
-| PSRAM speed with the CPU at 96 MHz | full-screen 3D or a window | a small speed test |
-| Flash as DMA source | whether backdrops load in the background | a small test |
+| Why the theme pauses for some seconds after a Bluetooth connection | smoothness | `perf.h` right after connecting |
 | Power the display takes at 60 | whether battery may use it too | not measurable over the cable; a day on battery with each setting |

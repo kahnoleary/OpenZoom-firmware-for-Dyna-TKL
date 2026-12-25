@@ -29,12 +29,21 @@
 // is erased or written: the upload and flash code (oza_upload.h) and everything it calls stay in RAM.
 #define TH_CODE __attribute__((section(".xip.text"), noinline))
 #define TH_DATA __attribute__((section(".xip.rodata")))
+#ifdef BLE
+// What a step of a moving theme runs through: in one piece, which also runs from a copy in the RAM (low_ram.h).
+#define TH_PATH __attribute__((section(".path.text"), noinline))
+#define TH_PATH_HOT TH_PATH __attribute__((optimize("O2")))
+#define TH_VIA(f) ((__typeof__(&f))((uint32_t)(f) + th_path_off))
+#define TH_OUT __attribute__((long_call)) // what the path calls outside of itself
+#endif
 #ifdef BLE // the pixel loops run from RAM (screen_ble.ld, .ble_hot); the normal image has no room for them
 #define TH_PIX __attribute__((section(".ble_hot"), noinline, optimize("O2")))
+#define TH_PIX_MORE __attribute__((section(".ble_hot"), noinline, optimize("Os"))) // the rest of what mixes pixels: seldom, so rather small
 #define TH_PIX2 __attribute__((noinline, optimize("O2"))) // (the other RAM window: the first one is full)
 #else
 #define TH_PIX TH_CODE __attribute__((optimize("O2")))
 #define TH_PIX2 TH_PIX
+#define TH_PIX_MORE TH_PIX
 #endif
 #define FONT_DATA TH_DATA
 #include "font5x7.h"
@@ -164,6 +173,24 @@ TH_CODE static void clock_setup(void) {
 
 #define BL_PRESCALE (clk_mhz / 3u - 1u) // 15 at 48 MHz, 31 at 96: the same 30 kHz
 #include "bright.h"
+#ifdef BLE
+TH_OUT static void px_begin(void);
+TH_OUT static void px_end(void);
+TH_OUT static void px_puts(const uint16_t *p, uint32_t n);
+TH_OUT static void lcd_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+TH_OUT static void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour);
+TH_OUT static void uart_rx_poll(void);
+TH_OUT static int  rxq_page_key(void);
+TH_OUT static void ssi_done(void);
+TH_OUT static void lcd_begin(uint8_t cmd);
+#ifdef OZ_MENU
+TH_OUT static void sn_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+TH_OUT static void sn_puts(const uint16_t *p, uint32_t n);
+TH_OUT static void sn_end(void);
+#endif
+static uint8_t rest_ok, rx_busy;
+#include "low_ram.h"
+#endif
 #include "perf.h" // measuring build only (OZ_PERF), else empty
 
 TH_CODE static void gpio_setup(void) {
@@ -516,23 +543,23 @@ static uint32_t val_at; // ms_now when the PC last sent a value or string
 #define TH_W W
 #define TH_H H
 #ifdef OZ_PERF // the same calls, timed (perf.h)
-TH_CODE static void perf_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour) {
+TH_PATH static void perf_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour) {
     PERF_T0();
     lcd_fill(x, y, w, h, colour);
     PERF_FLUSHED();
 }
-TH_CODE static void perf_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+TH_PATH static void perf_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
     PERF_T0();
     lcd_window(x, y, w, h);
     px_begin();
     PERF_FLUSHED();
 }
-TH_CODE static void perf_px_end(void) {
+TH_PATH static void perf_px_end(void) {
     PERF_T0();
     px_end();
     PERF_FLUSHED();
 }
-TH_CODE static void perf_poll(void) {
+TH_PATH static void perf_poll(void) {
     PERF_T0();
     uart_rx_poll();
     ble_perf.poll += PERF_CYC - perf_t;
@@ -555,7 +582,9 @@ TH_CODE static void perf_poll(void) {
 #define TH_PUT(c) sn_put((uint16_t)(c))
 #define TH_PUTS(p, n) sn_puts((p), (n))
 #define TH_END() sn_end()
-#define TH_POLL() uart_rx_poll()
+TH_OUT static void film_between(void); // film_task.h
+#define TH_POLL() (uart_rx_poll(), film_between())
+#define TH_ROW_POLL() film_between()
 #else
 #define TH_FILL(x, y, w, h, colour) lcd_fill((uint16_t)(x), (uint16_t)(y), (uint16_t)(w), (uint16_t)(h), (colour))
 #define TH_WINDOW(x, y, w, h) (lcd_window((uint16_t)(x), (uint16_t)(y), (uint16_t)(w), (uint16_t)(h)), px_begin())
@@ -590,11 +619,11 @@ static uint8_t ble_psram_ok;
 #define LK_GRID (SN_BASE(1) + 1024u)
 #define LK_OK() lk_ok()
 #define LK_FAST __attribute__((section(".low.text"), noinline, optimize("O2", "no-tree-loop-distribute-patterns", "no-tree-vectorize"))) // with the menu's (menu_hw.h)
-TH_CODE static int mn_load(void);
+#define LK_NEED() low_menu()
 TH_CODE static int lk_ok(void) { // the PSRAM works and the fast code is in its place
     static uint8_t in;
     in = in || (ble_psram_ok && mn_load());
-    return in;
+    return in; // LK_NEED brings it back whenever it is needed
 }
 #define LK_PIX(x, y) ((volatile uint16_t *)SN_BASE(0))[(TH_W - 1u - (x)) * SN_LINE + (y)]
 #define LK_HOME_BEGIN() \
@@ -604,6 +633,15 @@ TH_CODE static int lk_ok(void) { // the PSRAM works and the fast code is in its 
 #define LK_HOME_END() (sn_mode = lk_m, sn_pic = lk_p)
 #endif
 #define TH_BSS __attribute__((section(".bss.zz_spectrum"))) // after the other variables: they keep their short offsets
+#ifdef BLE
+static uint8_t ble_psram_ok;
+#define TH_HOLD() low_hold()
+#define TH_FREE(held) low_free(held)
+#define TH_ROWS() ((volatile uint32_t *)(ble_psram_ok ? 0x22080000UL : 0UL)) // 512 KB; the cover and the saved pictures lie below (snap.h)
+#endif
+#ifdef OZ_MENU
+#include "film_hw.h"
+#endif
 #include "theme.h"
 static struct th_state ths; // what the theme's widgets show: status, clock, and the values and strings from the PC
 
@@ -1377,7 +1415,16 @@ static void uart0_isr(void) {
 #ifdef BLE
 static void ble_service(void); // ble_radio.h
 static void bhk_irq_restore(void);
+#ifdef OZ_PERF
+#define BLE_SERVICE() \
+    do { \
+        PERF_T0(); \
+        ble_service(); \
+        perf_served(perf_t); \
+    } while (0)
+#else
 #define BLE_SERVICE() ble_service()
+#endif
 #else
 #define BLE_SERVICE()
 #endif
@@ -1748,6 +1795,9 @@ TH_CODE static void self_test(void) {
 #ifdef OZ_MENU
     mn_drop();
 #endif
+#ifdef BLE
+    low_drop();
+#endif
     rest_ok        = ram_test_rest(REST_WORDS) == REST_WORDS;
     uint32_t words = (HI_RAM_END - HI_RAM) / 4u, bad = ram_test(words);
     test_result = bad == words ? 3u : 1u | (bad / 256u) << 24;
@@ -1837,12 +1887,12 @@ TH_CODE __attribute__((optimize("O2"))) static uint32_t speed_test(uint32_t what
     } else if (what == 3u) {
         th_back_rect(0, 0, W, H);
     } else {
-        th_layer_paint(page ? (uint8_t)(page - 1u) : 0, th_motion_at, 0, 0, W, H);
+        TH_VIA(th_layer_paint)(page ? (uint8_t)(page - 1u) : 0, th_motion_at, 0, 0, W, H);
     }
     return (REG(0xE0001004UL) - t0) / clk_mhz;
 }
 
-#ifdef OZ_PERF
+#if defined(OZ_PERF) || defined(OZ_MENU)
 TH_CODE static uint32_t perf_marks(int heap) { // the patterns of ble_bringup, counted as command 0xE2 of the radio does
     if (heap) {
         return ble_words_touched((const uint32_t *)ble_heap_start, __ble_mem_end, 0xA5A5A5A5UL, 0) | ble_heap_size << 16;
@@ -1850,6 +1900,12 @@ TH_CODE static uint32_t perf_marks(int heap) { // the patterns of ble_bringup, c
     const uint32_t *low = (const uint32_t *)__ble_stack_low;
     return (ble_words_touched(low, low + 0x1C00u / 4u, 0xA5A5A5A5UL, 1) + 0x400u) | 0x2000u << 16;
 }
+#endif
+#ifdef OZ_PERF
+TH_CODE static uint32_t perf_link(void) {
+    return (ble_cn_state == 1u) | (uint32_t)(ble_oza.z.open != 0) << 1;
+}
+#include "probe.h"
 #endif
 
 TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
@@ -1861,8 +1917,22 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
         send_reply(0x78, 0, perf_command(p[2]));
         return;
     }
+    if (p[1] == 0xF1 && n >= 4) { // the speed of the memories (probe.h)
+        uint32_t v = 0, bad = up.active || !power_on ? 1u : pr_command(p[2], p[3], &v);
+        send_reply(0x78, (uint8_t)bad, v);
+        page_change |= p[2] >= 0x20u;
+        return;
+    }
 #endif
 #ifdef OZ_MENU
+    if (p[1] == 0xF2 && n >= 3 && (p[2] == 0xE0 || p[2] == 0xE1)) { // the most stack, the most radio heap used since the start | size << 16
+        send_reply(0x78, 0, perf_marks(p[2] & 1u));
+        return;
+    }
+    if (p[1] == 0xF2 && n >= 3 && p[2] == 0xE2) { // who has the fast RAM | how often it was filled << 16 (low_ram.h)
+        send_reply(0x78, 0, low_has | (uint32_t)low_swaps << 16);
+        return;
+    }
     if (p[1] == 0xF2 && n >= 3) {
         send_reply(0x78, 0, mn_command(p[2]));
         return;
@@ -1893,6 +1963,12 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
         send_reply(0x78, 0, test_report());
         return;
     }
+#ifdef OZ_PERF
+    if (p[1] == 0xF6 || p[1] == 0xF7) { // the measuring build runs code from there
+        send_reply(0x78, 1, 0);
+        return;
+    }
+#endif
     if (p[1] == 0xF6 || p[1] == 0xF7) { // the unused RAM: first bad word, or REST_WORDS if all is right
 #ifdef BLE
         if (up.active || (p[1] == 0xF7 && ble_state == BLE_RUN)) { // F7 writes RAM the ROM's radio code is not proven to leave alone
@@ -1907,6 +1983,9 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
             pc_pages_drop();
 #ifdef OZ_MENU
             mn_drop(); // and over what the menu has there
+#endif
+#ifdef BLE
+            low_drop();
 #endif
             r           = ram_test_rest(REST_WORDS);
             rest_ok     = r == REST_WORDS;
@@ -2037,6 +2116,7 @@ TH_CODE static void draw_status(int all) {
 // firmware has it). Two bytes of register C4 are the empty lines around the picture: a refresh takes 0.0370 ms x (320 + both, without
 // their bit 7), measured (docs/screen-mcu-analysis.md, question 4).
 static uint8_t hz_fast;
+#include "film_task.h"
 
 TH_CODE static void hz_task(void) { // main loop only: no pixel stream and no DMA runs here
     uint8_t want = st.have_status && st.charge;
@@ -2333,11 +2413,24 @@ TH_CODE static void pages_task(void) {
         draw_status(0); // only the widgets whose text changed are drawn
         PERF_END(PK_WIDGETS);
     }
+#ifdef OZ_MENU
+    uint8_t tp = page ? (uint8_t)(page - 1u) : 0u;
+    if (tp < th_pages && FM_OK() && fm_of(tp)) {
+        film_task(tp);
+        return;
+    }
+#endif
     uint32_t step = th_motion_at, t0 = REG(0xE0001004UL);
     PERF_BEGIN();
+#ifdef BLE
+    low_steps = 1;
+#endif
     if (th_motion(page ? (uint8_t)(page - 1u) : 0, ms_now, 0)) {
         page_change = 1; // it ended early, half drawn: the whole page follows at once
     }
+#ifdef BLE
+    low_steps = 0;
+#endif
     if (step != th_motion_at) {
         PERF_END(PK_STEP);
         t0         = (REG(0xE0001004UL) - t0) / (clk_mhz * 100u);
@@ -2447,6 +2540,7 @@ TH_CODE __attribute__((noinline)) static void app(void) {
     lcd_at = ms_now; // the display's reset begins (lcd_reset_step)
     ble_psram_ok = (uint8_t)ble_psram_up();
     self_test(); // before the radio exists, and while the display has to be waited for anyway: the first page is drawn at 96 MHz
+    PERF_PATH_LOAD();
     clk_auto = clk_mhz == 96u;
     PERF_BOOT(4);
     lcd_init();

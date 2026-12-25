@@ -33,6 +33,10 @@ LK_FAST static uint32_t lk_isqrt(uint32_t v) {
     }
     return r;
 }
+static inline __attribute__((always_inline)) uint32_t lk_root(uint32_t v) { // for the code that is not in the fast memory itself
+    LK_NEED();
+    return lk_isqrt(v);
+}
 
 TH_INLINE int32_t lk_abs(int32_t v) {
     return v < 0 ? -v : v;
@@ -45,7 +49,7 @@ TH_INLINE int32_t lk_q(int32_t at, int32_t from, int32_t len, int32_t r) {
     return lk_abs(2 * at + 1 - 2 * from - len) * 8 - (len * 8 - r);
 }
 TH_INLINE int32_t lk_sd(int32_t qx, int32_t qy, int32_t r) {
-    return (qx > 0 && qy > 0 ? (int32_t)lk_isqrt((uint32_t)(qx * qx + qy * qy)) : qx > qy ? qx : qy) - r;
+    return (qx > 0 && qy > 0 ? (int32_t)lk_root((uint32_t)(qx * qx + qy * qy)) : qx > qy ? qx : qy) - r;
 }
 
 // ---------------------------------------------------------------- the backdrop
@@ -323,6 +327,7 @@ TH_CODE static void lk_ready(uint8_t page) {
     }
     key |= 1u;
     if (key != lk_key || lit != lk_lit) {
+        LK_NEED();
         lk_make(page, look, 0, 0, TH_W, TH_H);
         lk_key = key;
         lk_lit = lit;
@@ -341,6 +346,7 @@ TH_CODE static void lk_relight(uint8_t page) {
         uint32_t x = th_u16(w + 4), y = th_u16(w + 6), x1 = x + th_u16(w + 8) + 6u, y1 = y + th_u16(w + 10) + 9u;
         x = x > 6u ? x - 6u : 0u;
         y = y > 6u ? y - 6u : 0u;
+        LK_NEED();
         lk_make(page, th_back.p, (int32_t)x, (int32_t)y, (int32_t)x1, (int32_t)y1);
         th_back_rect(x, y, x1 - x, y1 - y);
         for (uint32_t n = th_page_at[page]; n < th_page_at[page + 1u] - 1u; n++) {
@@ -428,7 +434,7 @@ TH_CODE static void lk_ring(const uint8_t *w, const struct th_state *s, int hash
             if (!n) {
                 from = x;
             }
-            int32_t  cov = lk_cover(lk_abs((int32_t)lk_isqrt(q) - r) - t), on = 0;
+            int32_t  cov = lk_cover(lk_abs((int32_t)lk_root(q) - r) - t), on = 0;
             uint16_t c   = th_blend(th_back_at((uint32_t)x, (uint32_t)y), track, 3u * (uint32_t)cov, 256u);
             if (part) {
                 int right = px >= 0, past = ex * py - ey * px > 0; // past: clockwise behind the end
@@ -436,8 +442,8 @@ TH_CODE static void lk_ring(const uint8_t *w, const struct th_state *s, int hash
                     on = cov;
                 }
                 if (on != 16 && part < 256) { // the round ends
-                    int32_t a = lk_cover((int32_t)lk_isqrt((uint32_t)(px * px + (py + r) * (py + r))) - t);
-                    int32_t b = lk_cover((int32_t)lk_isqrt((uint32_t)((px - ex) * (px - ex) + (py - ey) * (py - ey))) - t);
+                    int32_t a = lk_cover((int32_t)lk_root((uint32_t)(px * px + (py + r) * (py + r))) - t);
+                    int32_t b = lk_cover((int32_t)lk_root((uint32_t)((px - ex) * (px - ex) + (py - ey) * (py - ey))) - t);
                     on        = on > a ? on : a;
                     on        = on > b ? on : b;
                 }

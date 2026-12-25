@@ -34,6 +34,10 @@
 #define MN_GY 12u
 #define MN_MASK 0x07E0F81Fu // green | red and blue, with room between them
 
+#ifndef MN_NEED // before MN_FAST code is called: it is there
+#define MN_NEED()
+#endif
+
 enum { MN_SHUT, MN_MOVE, MN_OPEN };
 static uint8_t  mn_state, mn_go, mn_layout, mn_icons; // mn_go: 1 it opens or is open, 0 it closes
 static uint8_t  mn_sel, mn_from, mn_to_page; // the choice; the page it was opened on; the page it closes to
@@ -151,7 +155,16 @@ TH_CODE static void mn_to(uint32_t mode, uint32_t pic) {
 }
 
 TH_CODE static void mn_blur(void);
+#ifndef MN_FILM // the page has a film: its picture is made at once, from what the film keeps anyway (film.h)
+#define MN_FILM() 0
+#define MN_FILM_HOME() ((void)0)
+#endif
 TH_CODE static void mn_take_home(void) {
+    if (MN_FILM()) {
+        MN_FILM_HOME();
+        mn_have_home = 1;
+        return;
+    }
     mn_to(SN_ONLY, 0);
     MN_HOME(1);
     mn_to(SN_OFF, 0);
@@ -169,6 +182,10 @@ TH_CODE static void mn_swap(void) { // what th_draw knows of the display <-> wha
 
 // The picture of a page that moves was taken a while ago: what has changed since, and the step from then to now. Much quicker than the whole page.
 TH_CODE static void mn_catch_up(void) {
+    if (MN_FILM()) {
+        mn_take_home();
+        return;
+    }
     mn_swap();
     th_motion_at = mn_old.step;
     mn_to(SN_ONLY, 0);
@@ -994,6 +1011,7 @@ TH_CODE static int mn_task(int new_page) {
     mn_at    = now;
     mn_said  = mn_hash();
     uint8_t go = mn_go, sel = mn_sel;
+    MN_NEED();
     if (!mn_paint(rest)) { // the last frame of a movement stays: in full
         mn_stop();
         return 1;
@@ -1037,6 +1055,21 @@ TH_CODE static int mn_task(int new_page) {
 // While a page is shown: moves = something on it moves all the time. drawn = ms when it was last drawn whole. Once it has come to rest its picture is
 // taken, so that the menu opens at once. A page that moves gets on with it on the display alone: its picture is brought up to date when the key comes.
 TH_CODE static void mn_page_rests(int moves, uint32_t drawn) {
+    if (MN_FILM()) {
+        if (mn_have_home == 1u) {
+            mn_have_home = 2;
+            mn_to(SN_OFF, 0);
+        } else if (!mn_have_home && MN_NOW - drawn >= MN_SETTLE_MS) {
+            mn_take_home();
+            mn_have_home = 2;
+        } else if (mn_have_home && !mn_have_blur) {
+            mn_plain = 0;
+            mn_blur();
+        } else {
+            mn_te_measure();
+        }
+        return;
+    }
     if (moves && mn_have_home == 1u) { // back from the menu: display and picture are the same
         mn_swap();
         for (uint32_t i = 0; i < sizeof mn_old.drawn; i++) {

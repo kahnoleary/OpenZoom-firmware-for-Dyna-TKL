@@ -362,6 +362,14 @@ UP_CODE static void upload_command(void) { // main loop only: never while the di
         status = UP_OK;
         value  = get32(FL_PTR(FWU_WORDS)) != 0xFFFFFFFFu;
 #endif
+#ifdef TH_FILM
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 11) { // films as backgrounds: the newest format it plays (OZF1) | bit 31: this module can (its PSRAM works)
+        status = UP_OK;
+        value  = 1u | (uint32_t)(FM_OK() != 0) << 31;
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 12) { // the last step with a new picture | without one << 16, in 0.01 ms
+        status = UP_OK;
+        value  = fm.work | (uint32_t)fm.dots << 16;
+#endif
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 1) { // cancel the upload
         status = up.active ? UP_OK : UP_NO_SESSION;
         if (up.active) {

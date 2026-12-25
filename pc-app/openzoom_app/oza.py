@@ -637,6 +637,12 @@ def theme_area(link: UsbLink):
     return st[1] if st and st[0] == 0 else None
 
 
+def plays_films(link: UsbLink) -> bool:
+    """Can this screen show a theme with a film (film.py)? Older screen firmware answers with an error."""
+    st = _status(link.request(CMD_CONTROL, b"\x00\x0b", timeout=0.8))
+    return bool(st and st[0] == 0 and st[1] >> 31)
+
+
 def delete_theme(link: UsbLink) -> bool:
     st = _command(link, CMD_CONTROL, b"\x03", timeout=2.0)
     return st[0] == 0
@@ -966,6 +972,9 @@ def _upload(link: UsbLink, img: bytes, progress=None, cancel: threading.Event = 
             raise OzaError("The screen firmware does not support themes (it needs v5).")
         if total > area - 8:
             raise OzaError("This theme needs newer screen firmware: the screen keeps %d KB, the theme is %d KB." % (area // 1024, total // 1024))
+        from . import screentheme
+        if screentheme.has_film(img) and not plays_films(link):
+            raise OzaError("This theme has a film, which this screen firmware cannot play. Update the screen firmware first.")
     data = b"\xff\xff\xff\xff" + img[4:]          # the screen writes the magic last
     crc = zlib.crc32(img[4:])
     status, _ = _command(link, CMD_BEGIN, struct.pack("<I", total) + (bytes([target]) if target else b""), timeout=3.0)

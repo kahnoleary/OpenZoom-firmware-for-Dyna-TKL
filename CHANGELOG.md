@@ -17,6 +17,8 @@ Test status tags (from [docs/testing.md](docs/testing.md)):
 - The new window draws every light effect as the keyboard shows it: rainbow chevron, reactive, snow and the two audio effects too. Tested in the app only.
 - The screen in the app moves by itself, 20 pictures a second as on the keyboard (it was 2), and pauses while the window is minimised or in the tray. *Play the movement* switches it off. Tested in the app only.
 - **Themes up to 9.25 MB** instead of 2 MB. The storage of the screen is divided anew: a theme or GIF already on the screen stays until you send a new one. The maker's own pictures are no longer shown. The new storage runs on the owner's keyboard; a theme over 2 MB has not been sent yet. **[built]**
+- **Films as theme backgrounds:** a theme can play a film of about half a minute, up to 60 pictures a second, with the clock, the text, snow and stars live on top. `tools/film/make_film.py` makes one from pictures; see [docs/screen-films.md](docs/screen-films.md). **[HW]** on the cable; not tried on battery.
+- **Heavy themes draw about twice as fast** (Black Hole 33 to 15 ms a step, Cataclysm 68 to 30), with the same picture. **[HW]**
 - **The screen refreshes 60 times a second on the cable** (47 on battery, as before). **[HW]** on the cable; the change to 47 on battery is not tried yet.
 - **Screen keys:** hold Fn+Backspace (or Fn+Esc) for half a second to go straight to the home page. Needs both new firmwares. **[built]**
 - **Changed: Fn + knob works the whole screen**, Ctrl + knob no longer does: turn = move, press = select, hold = back, hold on = the home page. Ctrl + knob is Ctrl + volume again. A saved keymap gets the new knob keys by itself, unless you had put something else than the volume there. **[built]**

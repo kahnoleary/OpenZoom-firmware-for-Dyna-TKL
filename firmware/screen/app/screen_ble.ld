@@ -12,7 +12,7 @@ MEMORY {
     FLASH (rx) : ORIGIN = 0x10000000, LENGTH = 0x30000
     FAR (r)    : ORIGIN = 0x10030000, LENGTH = 0x1CF000  /* large read-only data, after the radio-words block; a firmware has 2 MB less a sector (oza_upload.h) */
     RAM (rwx)  : ORIGIN = 0x11003000, LENGTH = 0x2C00   /* up to 0x11005C00, where the clock code sits */
-    LOWRAM (rwx) : ORIGIN = 0x11001000, LENGTH = 0x2000  /* only the test build of the page menu (menu_hw.h) puts something here */
+    LOWRAM (rwx) : ORIGIN = 0x11001000, LENGTH = 0x2000  /* low_ram.h */
     HIRAM (rwx) : ORIGIN = 0x11005C00, LENGTH = 0x400
     RADIO (rw) : ORIGIN = 0x11006000, LENGTH = 0x6000
     FWUP (rwx) : ORIGIN = 0x1100C000, LENGTH = 0x1000    /* the copy of a new firmware (fwup.h), over the notifications, just before the restart */
@@ -24,6 +24,10 @@ SECTIONS {
     __fwup_load = LOADADDR(.fwup);
     ASSERT(LOADADDR(.fwup) + SIZEOF(.fwup) <= 0x10001000, "the copy of a new firmware must be in the first 4 KB: they are replaced last")
     .xip : ALIGN(4) {
+        __path_start = .;
+        *(.path.text*)
+        . = ALIGN(4);
+        __path_end = .;
         *(.xip.text*) *(.xip.rodata*)
         *(.text.ble_*) *(.text.br_*) *(.text.oz_*) *(.text.ozl_*) *(.text.ozw_*) *(.text.oks_*) *(.text.oprx_*)
         *(.rodata.ble_*) *(.rodata.br_*) *(.rodata.oz_*) *(.rodata.ozl_*) *(.rodata.ozw_*) *(.rodata.oks_*) *(.rodata.oprx_*)
@@ -40,9 +44,17 @@ SECTIONS {
     __ram_load = LOADADDR(.ram);
     .hi : ALIGN(4) { __hi_start = .; *(.hi.text*) . = ALIGN(4); __hi_end = .; } > HIRAM AT > FLASH
     __hi_load = LOADADDR(.hi);
+    /* Two take turns there: this section (the menu, Glass and Calm) and a copy of .path (the steps of a moving theme), low_ram.h */
+    .low_bss (NOLOAD) : ALIGN(4) { *(.low_bss*) . = ALIGN(4); __low_bss_end = .; } > LOWRAM
     .low : ALIGN(4) { __low_start = .; *(.low.text*) *(.low.rodata*) . = ALIGN(4); __low_end = .; } > LOWRAM AT > FLASH
     __low_load = LOADADDR(.low);
-    .low_bss (NOLOAD) : ALIGN(4) { *(.low_bss*) } > LOWRAM
+    /* and a film (film.h): in the same place as .low, for which build.sh switches the check for overlaps off */
+    .film __low_bss_end : { __film_start = .; *(.film.text*) *(.film.rodata*) . = ALIGN(4); __film_end = .; } AT > FLASH
+    __film_load = LOADADDR(.film);
+    .film_bss __film_end (NOLOAD) : { *(.film_bss*) . = ALIGN(4); __film_bss_end = .; }
+    ASSERT(__film_bss_end <= 0x11003000, "the film's code and buffers do not fit the 8 KB from 0x11001000")
+    ASSERT(__film_load >= __low_load + (__low_end - __low_start), "the film's code lies over the menu's in the flash")
+    ASSERT(__low_bss_end + (__path_end - __path_start) <= 0x11003000, "the drawing path does not fit the 8 KB from 0x11001000")
     .ble_stack (NOLOAD) : ALIGN(8) {
         __ble_stack_low = .;
         . += 0x2000;

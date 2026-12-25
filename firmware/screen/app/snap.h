@@ -13,6 +13,11 @@
 
 enum { SN_OFF, SN_BOTH, SN_ONLY }; // drawing goes to the display; to it and to the picture; to the picture only
 static uint8_t sn_mode, sn_pic, sn_rev = 1;
+static uint16_t sn_from, sn_to; // the columns that were drawn to since someone set them (film_hw.h)
+TH_CODE static void sn_reach(uint32_t x, uint32_t w) {
+    sn_from = x < sn_from ? (uint16_t)x : sn_from;
+    sn_to   = x + w > sn_to ? (uint16_t)(x + w) : sn_to;
+}
 static struct {
     volatile uint16_t *row, *p;
     uint32_t           w, left;
@@ -26,6 +31,7 @@ TH_CODE static void sn_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
     if (sn_mode != SN_ONLY) {
         SN_LCD_WINDOW(x, y, w, h);
     }
+    sn_reach(x, w);
     sn.row = sn.p = sn_at(x, y);
     sn.w = sn.left = w;
 }
@@ -65,6 +71,7 @@ TH_CODE static void sn_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint
     if (sn_mode != SN_ONLY) {
         SN_LCD_FILL(x, y, w, h, c);
     }
+    sn_reach(x, w);
     for (uint32_t i = 0; sn_mode && i < w; i++) {
         volatile uint16_t *p = sn_at(x + i, y);
         uint32_t           n = h;

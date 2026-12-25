@@ -7,6 +7,7 @@
 //     must draw the same thing give the same hash (docs/screen-power.md: how the drawing speed-ups were checked).
 // Usage: motion_replay theme.ozt [seconds]          (default 40 s)
 //        motion_replay --bench theme.ozt [seconds]  (no checks, no frame buffer: times the drawing code alone; default 120 s)
+// Before the theme: --opt N (TH_OPT bits, 3: all), --cost N (TH_WINDOW_COST, 32), --memory 0 (as without PSRAM). None of them may change "picture".
 // Build: gcc -O1 -I firmware/screen/app firmware/screen/app/test/motion_replay.c -o motion_replay
 #include <stdint.h>
 #include <stdio.h>
@@ -60,14 +61,28 @@ static void put(uint16_t c) {
 #define TH_PUT(c) put(c)
 #define TH_END() ((void)0)
 #define TH_POLL() ((void)0)
+static uint32_t rows_mem[0x20000], *rows_at = rows_mem; // what the firmware has in the PSRAM
+#define TH_ROWS() ((volatile uint32_t *)rows_at)
+static int opt = 3, cost = 32;
+#define TH_OPT(bit) (opt & (bit))
+#define TH_WINDOW_COST cost
 #include "../theme.h"
 
 int main(int argc, char **argv) {
-    static uint8_t img[0x200000];
+    static uint8_t img[0x940000];
     int            a = 1;
     if (argc > 1 && !strcmp(argv[1], "--bench")) {
         bench = 1;
         a++;
+    }
+    for (; argc > a + 1 && argv[a][0] == '-'; a += 2) {
+        if (!strcmp(argv[a], "--opt")) {
+            opt = atoi(argv[a + 1]);
+        } else if (!strcmp(argv[a], "--cost")) {
+            cost = atoi(argv[a + 1]);
+        } else if (!strcmp(argv[a], "--memory") && !atoi(argv[a + 1])) {
+            rows_at = 0;
+        }
     }
     if (argc <= a) {
         fprintf(stderr, "usage: motion_replay [--bench] theme.ozt [seconds]\n");

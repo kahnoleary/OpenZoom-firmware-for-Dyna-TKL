@@ -16,6 +16,8 @@ The screen cannot calculate 3D. Everything difficult happens **once, on your PC*
 
 *Black Hole* is a still star field, some twinkling dots, and 64 ray-traced pictures of the gas, played in a loop of 3.2 seconds.
 
+**Longer, and the whole screen moving:** a film of up to about half a minute behind the live clock, see [screen-films.md](screen-films.md).
+
 ## Try the demo
 You need [Python](https://www.python.org/downloads/) 3.10 or newer and this repository (*Code*, *Download ZIP*). In its folder:
 
@@ -59,11 +61,11 @@ python tools/make_theme.py --name "My Moon" --background sky.png --frames render
 ## Limits
 | | |
 |---|---|
-| Whole theme | 2 MB (2,097,144 bytes) |
+| Whole theme | 9.25 MB with the current screen firmware, 2 MB before |
 | Moving part | at most 64 pictures; the tool cuts large ones into tiles of up to 128 x 128 |
 | Size | about width x height x pictures, in bytes. 128 x 128 x 64 is 1 MB; the still background is 110 KB |
 | Colours | 254 for each tile. The tool cuts strips 40 pixels wide, so a wide picture gets more colours |
-| Speed | 20 pictures a second at most |
+| Speed | 20 pictures a second for a moving part; a [film](screen-films.md) up to 60 |
 
 **Large moving parts are slower.** How fast the screen can play depends on how many pixels move. *Cataclysm* (280 x 128 moving pixels) reaches
 about 17 steps a second, measured on one keyboard; the clock always keeps the right time. If yours is slower than you like, make the moving part

@@ -17,6 +17,7 @@ if [ -n "$MENU" ]; then
     [ -n "$BLE" ] && [ -z "$PERF" ] || { echo "MENU=1 needs BLE=1 and no PERF" >&2; exit 1; }
     PERF_FLAGS="-DOZ_MENU -DOZ_FWUP" # and a new firmware sent while this one runs (fwup.h)
     OUT=${OUT:-screen_menu_local}
+    LINK_FLAGS="-Wl,--no-check-sections" # the menu and the films share one place in the RAM (low_ram.h)
 fi
 OUT=${OUT:-screen_ble}
 if [ -n "$BLE" ]; then
@@ -25,7 +26,7 @@ if [ -n "$BLE" ]; then
     # BLE=1: the firmware of the releases, with the Bluetooth radio and the fast flash (docs/screen-bluetooth.md 8.13). It holds no key (the PC makes one
     # when it is paired) and no radio words: their block is empty, and the PC app fills it from the user's own module or backup when it writes the image.
     # The build below it is the older, smaller one without both.
-    $CC -mcpu=cortex-m3 -mthumb -Os -Wall -Wextra -Werror -ffreestanding -nostdlib -fno-common -ffunction-sections -fdata-sections -DBLE $PERF_FLAGS -DOZ_MTU=247u -DOZL_MSG=512u -T screen_ble.ld -o $OUT.elf screen.c
+    $CC -mcpu=cortex-m3 -mthumb -Os -Wall -Wextra -Werror -ffreestanding -nostdlib -fno-common -ffunction-sections -fdata-sections -DBLE $PERF_FLAGS -DOZ_MTU=247u -DOZL_MSG=512u $LINK_FLAGS -T screen_ble.ld -o $OUT.elf screen.c
     $OBJCOPY -O binary --gap-fill 0xff $OUT.elf ${OUT}_raw.bin
     $PYTHON -c "
 d = open('${OUT}_raw.bin', 'rb').read()
