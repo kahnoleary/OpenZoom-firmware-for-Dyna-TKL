@@ -29,7 +29,7 @@ The steps were asked for about 20 times a second, not counted one by one. On bat
 | Smoothness | up to 60 steps a second; places follow from the time, so a late step skips ahead and never slows down |
 | Size | three examples of about 150 KB each, nearly all of it the still picture |
 | Needs | screen firmware that answers 3 to command `0x63 11` |
-| Not yet | the app's preview shows such a theme without its objects |
+| In the app | the preview draws them with the same whole-number steps (`pc-app/openzoom_app/scene_view.py`), everything at rest: kicks are not shown |
 
 ## Making one
 `tools/scenes/make_live3d.py` makes three: Orbits, Crane and Ring. In short: make models with `tools/make_model.py` (from .obj or .glb), describe them with `scene.Object` and `scene.Move`
@@ -52,5 +52,5 @@ renderer's lines are the panel's, so the file holds the scene as in a mirror. `s
 The sorting (678 bytes) ran from the RAM in the measured rounds and runs from the flash here, because it does not fit. The stack was used up to 4,328 of 8,192 bytes [measured].
 
 ## Checked by
-`firmware/screen/app/test/test_scene.py`: after random changes the display must show exactly what drawing everything anew gives; damaged scenes do no harm; right is right, up is up and hands go clockwise.
+`firmware/screen/app/test/test_scene.py`: after random changes the display must show exactly what drawing everything anew gives; damaged scenes do no harm; right is right, up is up and hands go clockwise; the app's preview shows the same pixels as the firmware's code.
 `firmware/screen/live3d/host/simulate_scene.py`: the finished firmware in the simulator against the PC's pictures.

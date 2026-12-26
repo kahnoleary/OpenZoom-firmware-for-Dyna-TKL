@@ -16,7 +16,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "pc-app"), os.path.join(ROOT, "tools")]
 from test_parts import FRAME, H, W, film                         # noqa: E402
 from test_speed import build                                     # noqa: E402
 import make_model as M                                           # noqa: E402
-from openzoom_app import scene as S, screentheme as T            # noqa: E402
+from openzoom_app import scene as S, scene_view as V, screentheme as T   # noqa: E402
 
 GROUND = 0x2945
 
@@ -99,6 +99,21 @@ def test_a_hand_goes_clockwise(made, tmp_path):
         x, y = middle(host, d, tmp_path, S.build([S.Object(far, moves=[S.Move(S.ROLL, S.HAND, hand=hand)])], sheet()))
         got = math.degrees(math.atan2(x - 160, 86 - y)) % 360
         assert abs(got - turn) < 3, (hand, got)
+
+
+@pytest.mark.parametrize("name, seed", [("still", 1), ("film", 2), ("still", 3)])
+def test_the_app_shows_the_same(made, name, seed, tmp_path):
+    """scene_view.py, the app's preview, against the firmware's code: every pixel."""
+    host, d, scene = made
+    r = subprocess.run([host, "shot", str(d / name), str(seed), "40", str(tmp_path / "o")], check=True, capture_output=True, text=True)
+    raw = (tmp_path / "o").read_bytes()
+    under, wrong = [GROUND] * (W * H), 0
+    for i, line in enumerate(r.stdout.splitlines()):
+        t, gone, sod, leds, count, conn, battery = map(int, line.split())
+        got = V.draw(under, scene, T.State(sod=sod, leds=leds, conn=conn, battery=battery, values={30: count}), t, gone)
+        want = struct.unpack_from("<%dH" % (W * H), raw, FRAME * i)
+        wrong += sum(want[(W - 1 - x) * H + y] != got[y * W + x] for y in range(H) for x in range(W))
+    assert not wrong
 
 
 def test_the_builder_says_what_the_screen_would_refuse(made):

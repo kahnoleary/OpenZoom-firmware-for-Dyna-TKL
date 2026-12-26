@@ -2,6 +2,7 @@
 // Live 3D objects over a film (scene.h), run by the firmware's own code on the PC.
 //   scene_host play THEME OUT.raw MS "ms:what=value ..."   what the display shows 60 times a second (raw RGB565, the panel's order); prints how much was drawn
 //   scene_host check THEME SEED STEPS                      random changes: after every step the display must show what drawing everything anew gives
+//   scene_host shot THEME SEED N OUT.raw                 N random moments with everything at rest; prints the state, for the app's preview (scene_view.py)
 //   scene_host damage THEME SEED N                         random bytes changed: nothing may be read or written wrongly
 #include <stdint.h>
 #define TH_SCENE
@@ -72,6 +73,25 @@ int main(int argc, char **argv) {
             memcpy(img, good, size);
         }
         printf("%u damaged ones were played\n", played);
+        return 0;
+    }
+    if (!strcmp(argv[1], "shot")) {
+        FILE *out = fopen(argv[5], "wb");
+        th_page_paint(0);
+        th_draw(&S, 0, 1);
+        step(1);
+        for (int k = atoi(argv[4]); k; k--) {
+            uint32_t t = (uint32_t)rand() * 7u % 1000000u, gone = (uint32_t)rand() % 20u;
+            S.sod = rand() % 9 ? rand() * 5 % 86400 : -1, S.leds = rand() & 2, S.val[30] = (int16_t)(rand() % 3), S.conn = (uint8_t)(rand() % 6), S.battery = (uint8_t)(rand() % 40);
+            sc.b = 0;
+            sc_step(&S, 0, t);
+            sc.sod_at = t - gone;
+            fm_all();
+            fm_show(0, 0, t, 0);
+            printf("%u %u %d %d %d %d %d\n", t, gone, S.sod, S.leds, S.val[30], S.conn, S.battery);
+            fwrite(lcd, sizeof lcd, 1, out);
+        }
+        fclose(out);
         return 0;
     }
     static uint16_t was[320][172];

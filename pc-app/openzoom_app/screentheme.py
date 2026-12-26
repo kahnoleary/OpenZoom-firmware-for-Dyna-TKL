@@ -11,7 +11,7 @@ import math
 import os
 import struct
 
-from . import film, parts, scene as scene3d, sysfont
+from . import film, parts, scene as scene3d, scene_view, sysfont
 
 WIDTH, HEIGHT = 320, 172
 MAGIC = b"OZT1"
@@ -1747,12 +1747,14 @@ def _behind(img):
 
 
 def _film_now(widgets, s, live=True):
-    """The picture of a page's film with its live parts. Of several films the one for this weather (alt, alt2: a bit each), else the first (fm_of)."""
+    """The picture of a page's film with its live parts and 3D objects. Of several films the one for this weather (alt, alt2: a bit each), else the first (fm_of)."""
     films = [w for w in widgets if w.type == T_BACKDROP and w.flags == B_FILM]
     sky = parts.values(s)[parts.SKY]
     pic = film.at_time(next((w for w in reversed(films) if (w.alt | w.alt2 << 16) >> sky & 1), films[0]).pic, s.ms)
     some = next((w.pic for w in widgets if w.type == T_PARTS), None)
-    return parts.draw(pic, some, s) if some and live else pic
+    pic = parts.draw(pic, some, s) if some and live else pic
+    some = next((w.pic for w in widgets if w.type == T_SCENE), None)
+    return scene_view.draw(pic, some, s) if some and live else pic
 
 
 def render(theme, state=None, page=0, mask=BUILTIN_ALL, media=None, notif=None, look=0, canvas=False):
