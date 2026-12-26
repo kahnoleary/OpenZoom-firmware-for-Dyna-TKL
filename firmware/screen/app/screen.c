@@ -1852,10 +1852,21 @@ TH_CODE static uint32_t perf_marks(int heap) { // the patterns of ble_bringup, c
 }
 #endif
 
+#ifdef OZ_L3D
+#include "../live3d/l3d.h" // the tournament build only
+#endif
+
 TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
     if (n < 2) {
         return;
     }
+#ifdef OZ_L3D
+    if (p[1] == 0xF1 && n >= 3) {
+        uint32_t v = 0, status = l3_command(p[2], &v);
+        send_reply(0x78, (uint8_t)status, v);
+        return;
+    }
+#endif
 #ifdef OZ_PERF
     if (p[1] == 0xF3 && n >= 3) {
         send_reply(0x78, 0, perf_command(p[2]));
@@ -2402,6 +2413,11 @@ TH_CODE __attribute__((noinline)) static void cpu_idle(void) {
         return;
     }
 #endif
+#ifdef OZ_L3D
+    if (l3_left) {
+        return; // the time of the refresh is counted in cycles
+    }
+#endif
     if (!(fast_mode & FM_IRQ) || up.active || up_cmd || rxq_head != rxq_tail) {
         return; // without the receive interrupt the UART is polled: never sleep then
     }
@@ -2566,6 +2582,12 @@ TH_CODE __attribute__((noinline)) static void app(void) {
             }
             continue;
         }
+#ifdef OZ_L3D
+        if (l3_left) {
+            l3_step();
+            continue;
+        }
+#endif
 #ifdef OZ_MENU
         hz_task();
 #endif

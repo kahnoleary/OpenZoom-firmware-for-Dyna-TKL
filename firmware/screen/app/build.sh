@@ -18,6 +18,12 @@ if [ -n "$MENU" ]; then
     PERF_FLAGS="-DOZ_MENU -DOZ_FWUP" # and a new firmware sent while this one runs (fwup.h)
     OUT=${OUT:-screen_menu_local}
 fi
+if [ -n "$L3D" ]; then
+    # L3D=1 BLE=1: the tournament of the live 3D (../live3d/l3d.h), written to screen_l3d_local.bin; never for a release. Run ../live3d/host/build.sh first.
+    [ -n "$BLE" ] && [ -z "$PERF$MENU" ] || { echo "L3D=1 needs BLE=1 and neither PERF nor MENU" >&2; exit 1; }
+    PERF_FLAGS="-DOZ_L3D -T ../live3d/l3d.ld"
+    OUT=screen_l3d_local
+fi
 OUT=${OUT:-screen_ble}
 if [ -n "$BLE" ]; then
     # Command 0x7E, into the boot ROM without cutting the power (to_rom.h); ROMUPD=no leaves it out.

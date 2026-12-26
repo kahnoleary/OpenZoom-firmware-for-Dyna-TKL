@@ -53,17 +53,29 @@ def moved(p, x, y, k=1):
 
 
 # ------------------------------------------------------------ one cutter: every line one width, round ends (Milled)
-def cutter(d, w, h, t, k=.72):
+def strokes(d, w, h, t, k=.72):
+    """The way the cutter goes for each figure: one or two lines, drawn in this order."""
     a, b, c, e = t / 2, t / 2, w - t / 2, h - t / 2
-    if d == "0":
-        return pen(oval(a, b, c, e, k), t)
+    W, H, m = c - a, e - b, (a + c) / 2
+    if d == "0": return [oval(a, b, c, e, k)]
     if d == "1":
         x = w * .62
-        return pen(line((x - w * .40, b + h * .20), (x, b), (x, e)), t)
-    if d == "9":
-        m = b + (e - b) * .60
-        return join(pen(oval(a, b, c, m, .64), t), pen(line((c, (b + m) / 2), (c, e - (c - a) * .62), (c, e - (c - a) * .18, c - (c - a) * .25, e, (a + c) / 2, e), (a + (c - a) * .22, e, a + (c - a) * .08, e - h * .05, a + (c - a) * .02, e - h * .10)), t))
+        return [line((x - w * .40, b + h * .20), (x, b), (x, e))]
+    if d == "2": return [line((a, b + H * .24), (a, b + H * .09, a + W * .20, b, m, b), (c - W * .18, b, c, b + H * .10, c, b + H * .25), (c, b + H * .47, a + W * .16, e - H * .32, a, e), (c, e))]
+    if d == "3": return [line((a, b + H * .19), (a + W * .04, b + H * .07, a + W * .22, b, m, b), (c - W * .16, b, c - W * .03, b + H * .09, c - W * .03, b + H * .22), (c - W * .03, b + H * .37, c - W * .22, b + H * .46, m - W * .10, b + H * .46), (c - W * .14, b + H * .46, c, b + H * .57, c, b + H * .73), (c, e - H * .09, c - W * .20, e, m, e), (a + W * .20, e, a + W * .02, e - H * .08, a, e - H * .21))]
+    if d == "4": return [line((a + W * .56, b), (a, e - H * .27), (c, e - H * .27)), line((a + W * .74, b + H * .44), (a + W * .74, e))]
+    if d == "5": return [line((c - W * .06, b), (a + W * .10, b), (a + W * .04, b + H * .47), (a + W * .20, b + H * .38, a + W * .34, b + H * .355, m, b + H * .355), (c - W * .14, b + H * .355, c, b + H * .48, c, b + H * .67), (c, e - H * .12, c - W * .18, e, m - W * .02, e), (a + W * .20, e, a + W * .04, e - H * .06, a, e - H * .17))]
+    if d == "7": return [line((a, b), (c, b), (c - W * .10, b + H * .24, a + W * .32, b + H * .55, a + W * .28, e))]
+    if d == "8": return [oval(a + W * .06, b, c - W * .06, b + H * .45, .64), oval(a, b + H * .45, c, e, .64)]
+    if d in "69":
+        q = b + (e - b) * .60
+        p = [oval(a, b, c, q, .64), line((c, (b + q) / 2), (c, e - (c - a) * .62), (c, e - (c - a) * .18, c - (c - a) * .25, e, (a + c) / 2, e), (a + (c - a) * .22, e, a + (c - a) * .08, e - h * .05, a + (c - a) * .02, e - h * .10))]
+        return p if d == "9" else [QTransform(-1, 0, 0, -1, w, h).map(x) for x in p][::-1]
     raise ValueError(d)
+
+
+def cutter(d, w, h, t, k=.72):
+    return join(*(pen(p, t) for p in strokes(d, w, h, t, k)))
 
 
 # ------------------------------------------------------------ a flat nib: small figures and capital figures (Lower case)
@@ -111,6 +123,30 @@ def block(d, w, h, t):
         r = w / 2
         leg = poly((w - t, r), (w, r), (w, h), (w - t, h))
         return circle(r, r, r).subtracted(circle(r, r, r - t)).united(leg)
+    r = w / 2
+    box = QPainterPath(); box.addRect(QRectF(0, 0, w, h))
+    if d == "6": return QTransform(-1, 0, 0, -1, w, h).map(block("9", w, h, t))
+    if d == "7": return poly((0, 0), (w, 0), (w, t * .9), (w * .56, h), (w * .56 - t * 1.08, h), (w - t * 1.22, t), (0, t))
+    if d == "4":
+        x, y = w * .56, h * .62; k = (x - t * .1) / (y - t * .1)         # the stem, the bar, and how the sloping side leans
+        out = poly((x - t * .1, 0), (x + t, 0), (x + t, y), (w, y), (w, y + t), (x + t, y + t), (x + t, h), (x, h), (x, y + t), (0, y + t), (0, y - t * .1))
+        e = t * 1.07; return out.subtracted(poly((x, y - t * .1 - (x - e) / k), (x, y), (e - t * .1 * k, y)))
+    if d == "2":                                                         # outer and inner bow, then the sloping bar that touches both
+        def touch(k, px, py):                                            # where a line from (px, py) touches the circle of radius k on the right
+            dx, dy = px - r, py - r; q = math.atan2(dy, dx) - math.acos(k / math.hypot(dx, dy)); return r + k * math.cos(q), r + k * math.sin(q)
+        def bow(k, q0, q1): return [(r + k * math.cos(q0 + (q1 - q0) * i / 40), r + k * math.sin(q0 + (q1 - q0) * i / 40)) for i in range(41)]
+        i, foot = r - t, h - t; a, b = touch(r, t * 1.36, foot), touch(i, 0, foot - t * .28); qa, qb = (math.atan2(y - r, x - r) for x, y in (a, b))
+        return poly(*bow(r, -math.pi, qa), (t * 1.36, foot), (w, foot), (w, h), (0, h), (0, foot - t * .28), *bow(i, qb, -math.pi))
+    def bowl(x, y, w, h): i = oval(x + t, y + t, x + w - t, y + h - t, .5523); return oval(x, y, x + w, y + h, .5523).subtracted(i)
+    def arc(y0, y1, k, q0, q1):                                         # of the oval between y0 and y1, k inside it; degrees, clockwise from the right
+        return [(r + (r - k) * math.cos(math.radians(q0 + (q1 - q0) * i / 48)), (y0 + y1) / 2 + ((y1 - y0) / 2 - k) * math.sin(math.radians(q0 + (q1 - q0) * i / 48))) for i in range(49)]
+    half = (h + t) / 2
+    if d == "3":
+        low = h - half             # where the two bows meet on the right
+        return poly(*arc(0, half, 0, -180, math.degrees(math.asin(1 - t / half))), *arc(low, h, 0, -math.degrees(math.asin(1 - t / half)), 180), *arc(low, h, t, 180, -90), *arc(0, half, t, 90, -180))
+    if d == "8": return bowl(0, 0, w, half).united(bowl(0, h - half, w, half))
+    if d == "5":
+        y, x = h * .345, w * .05; return poly((x, 0), (w * .95, 0), (w * .95, t), (x + t, t), (x + t, y), *arc(y, h, 0, -90, 180), *arc(y, h, t, 180, -90), (x, y + t))
     raise ValueError(d)
 
 
