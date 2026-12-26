@@ -105,7 +105,8 @@ A clock widget's `warn` is its time zone offset in minutes (a world clock is a s
 sending for 10 seconds, shows `--`. The slot map is `screentheme.SLOTS`; `screenfeed.py` fills it.
 
 **Backgrounds** (flags of a background widget): 0 plain, 1 gradient down, 2 gradient across, 3 scan lines, 4 checkerboard,
-5 grid, 6 dots, 7 diagonal stripes. Widgets with flag `0x100` have no box: the background shows through the text and
+5 grid, 6 dots, 7 diagonal stripes; 11 a [film](screen-films.md). Pictures
+that come and go over a film by themselves are [live parts](screen-parts.md) (widget type 30). Widgets with flag `0x100` have no box: the background shows through the text and
 is restored when the text changes. Flag `0x200`: the widget keeps its own box but leaves the background behind.
 
 **Animations** (`anim`, with `aperiod` = cycle length in tenths of a second, 0 = 1 s), computed on the screen from its

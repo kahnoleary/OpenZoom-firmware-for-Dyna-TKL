@@ -7,6 +7,7 @@
 
 #include "zd_screen_clean.h"
 #include "zd_btvia.h"
+#include "zd_nav.h"
 #include "zd_screen_keep.h"
 #include "zd_screen_rom.h"
 
@@ -454,12 +455,20 @@ void zd_screen_deep_off(void) {
     scr.lit = false;
 }
 
+static zd_nav_wait_t nav_wait; // clicks for which the line had no room yet
+
+static bool send_nav(uint8_t direction) {
+    const uint8_t p[2] = {0x00, direction};
+    return zd_screen_send(SCR_CMD_NAV, p, 2);
+}
+
 void zd_screen_nav(uint8_t direction) {
     if (scr.phase != PH_RUN || direction < 1 || direction > 5) {
         return;
     }
-    const uint8_t p[2] = {0x00, direction};
-    zd_screen_send(SCR_CMD_NAV, p, 2);
+    uint32_t now = timer_read32();
+    zd_nav_put(&nav_wait, direction, now);
+    zd_nav_pump(&nav_wait, now, send_nav);
 }
 
 void zd_screen_toggle(void) {
@@ -602,9 +611,11 @@ void zd_screen_task(void) {
 
     power_source_task();
     if (scr.phase != PH_RUN) {
+        nav_wait.n = 0; // meant for the screen before it started again
         boot_task();
         return;
     }
+    zd_nav_pump(&nav_wait, timer_read32(), send_nav);
     poll_task();
     unplug_wake_task();
     status_task();

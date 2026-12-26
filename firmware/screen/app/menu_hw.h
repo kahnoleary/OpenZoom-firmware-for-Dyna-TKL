@@ -8,26 +8,12 @@
 static uint32_t mn_drawn_at; // ms_now when the page was last drawn whole
 
 // The code that runs for every column lies in the 8 KB of RAM nothing else uses (0x11001000, docs/screen-ram-clock.md). The self-test at the start writes
-// over it, so it is copied there each time the menu may need it, and compared.
+// over it, and so does a moving theme's drawing (low_ram.h): mn_load copies it there again.
 #define MN_FAST __attribute__((section(".low.text")))
 #define MN_FAST_DATA __attribute__((section(".low.rodata")))
 #define MN_DATA __attribute__((section(".low_bss")))
-extern uint32_t __low_load[], __low_start[], __low_end[];
-TH_CODE static int mn_load(void) {
-    if (!rest_ok) {
-        return 0;
-    }
-    uint32_t bad = 0;
-    for (uint32_t *s = __low_load, *d = __low_start; d < __low_end; s++, d++) {
-        *(volatile uint32_t *)d = *s;
-    }
-    for (uint32_t *s = __low_load, *d = __low_start; d < __low_end; s++, d++) {
-        bad |= *(volatile uint32_t *)d ^ *s;
-    }
-    __asm__ volatile("dsb\n isb" ::: "memory");
-    return !bad;
-}
 #define MN_LOAD() mn_load()
+#define MN_NEED() low_menu()
 
 // The whole panel in the order it is refreshed: the display's rotation (0x36) is off for the length of a frame, so a column of ours is a line of its own.
 // Rotated, the firmware uses 0xA0 (exchange, long side mirrored); without the exchange x = 319 is its line 0, or its last one if mirrored (0x80).
@@ -126,6 +112,33 @@ TH_CODE static void mn_goto(uint32_t p) { // as the main loop does before it dra
     page         = (uint8_t)p;
     dirty_status = dirty_time = 0;
     nt_pick();
+}
+#define MN_FILM() mn_film() // or the built-in clock (mill.h), which draws itself at once too
+#define MN_FILM_HOME() mn_film_home()
+#define MN_FILM_BUSY() (ml_is(mn_theme_page()) && (ml.moves || !ml_on))
+TH_CODE static uint8_t mn_theme_page(void) {
+    return page ? (uint8_t)(page - 1u) : 0u;
+}
+static uint8_t mn_state; // menu.h
+TH_FAR_CODE static int mn_film(void) {
+    uint8_t tp = mn_theme_page();
+    return page != 1u && tp < th_pages && (ml_is(tp) || (FM_OK() && fm_of(tp)));
+}
+TH_FAR_CODE static void mn_film_home(void) {
+    uint8_t tp = mn_theme_page(), mode = sn_mode, pic = sn_pic;
+    if (!ml_is(tp)) {
+        fm_home(&ths, tp, (volatile uint16_t *)SN_BASE(0));
+        return;
+    }
+    sn_mode = SN_ONLY;
+    sn_pic  = 0;
+    if (mn_state) { // the menu goes over it, or it is another page now
+        draw_status(1);
+    } else { // the display goes on showing the page: exactly what is on it
+        th_draw(&ths, tp, 1);
+    }
+    sn_mode = mode;
+    sn_pic  = pic;
 }
 #include "menu.h"
 

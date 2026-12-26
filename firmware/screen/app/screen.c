@@ -28,13 +28,23 @@
 // Code and data for flash (mapped at 0x10000000, read through the cache). Only for what never runs while the flash
 // is erased or written: the upload and flash code (oza_upload.h) and everything it calls stay in RAM.
 #define TH_CODE __attribute__((section(".xip.text"), noinline))
+#define TH_FAR_CODE __attribute__((section(".far.code.text"), noinline)) // the same behind the first 192 KB, which are full
 #define TH_DATA __attribute__((section(".xip.rodata")))
+#ifdef BLE
+// What a step of a moving theme runs through: in one piece, which also runs from a copy in the RAM (low_ram.h).
+#define TH_PATH __attribute__((section(".path.text"), noinline))
+#define TH_PATH_HOT TH_PATH __attribute__((optimize("O2")))
+#define TH_VIA(f) ((__typeof__(&f))((uint32_t)(f) + th_path_off))
+#define TH_OUT __attribute__((long_call)) // what the path calls outside of itself
+#endif
 #ifdef BLE // the pixel loops run from RAM (screen_ble.ld, .ble_hot); the normal image has no room for them
 #define TH_PIX __attribute__((section(".ble_hot"), noinline, optimize("O2")))
+#define TH_PIX_MORE __attribute__((section(".ble_hot"), noinline, optimize("Os"))) // the rest of what mixes pixels: seldom, so rather small
 #define TH_PIX2 __attribute__((noinline, optimize("O2"))) // (the other RAM window: the first one is full)
 #else
 #define TH_PIX TH_CODE __attribute__((optimize("O2")))
 #define TH_PIX2 TH_PIX
+#define TH_PIX_MORE TH_PIX
 #endif
 #define FONT_DATA TH_DATA
 #include "font5x7.h"
@@ -164,6 +174,24 @@ TH_CODE static void clock_setup(void) {
 
 #define BL_PRESCALE (clk_mhz / 3u - 1u) // 15 at 48 MHz, 31 at 96: the same 30 kHz
 #include "bright.h"
+#ifdef BLE
+TH_OUT static void px_begin(void);
+TH_OUT static void px_end(void);
+TH_OUT static void px_puts(const uint16_t *p, uint32_t n);
+TH_OUT static void lcd_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+TH_OUT static void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour);
+TH_OUT static void uart_rx_poll(void);
+TH_OUT static int  rxq_page_key(void);
+TH_OUT static void ssi_done(void);
+TH_OUT static void lcd_begin(uint8_t cmd);
+#ifdef OZ_MENU
+TH_OUT static void sn_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+TH_OUT static void sn_puts(const uint16_t *p, uint32_t n);
+TH_OUT static void sn_end(void);
+#endif
+static uint8_t rest_ok, rx_busy;
+#include "low_ram.h"
+#endif
 #include "perf.h" // measuring build only (OZ_PERF), else empty
 
 TH_CODE static void gpio_setup(void) {
@@ -516,23 +544,23 @@ static uint32_t val_at; // ms_now when the PC last sent a value or string
 #define TH_W W
 #define TH_H H
 #ifdef OZ_PERF // the same calls, timed (perf.h)
-TH_CODE static void perf_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour) {
+TH_PATH static void perf_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t colour) {
     PERF_T0();
     lcd_fill(x, y, w, h, colour);
     PERF_FLUSHED();
 }
-TH_CODE static void perf_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+TH_PATH static void perf_window(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
     PERF_T0();
     lcd_window(x, y, w, h);
     px_begin();
     PERF_FLUSHED();
 }
-TH_CODE static void perf_px_end(void) {
+TH_PATH static void perf_px_end(void) {
     PERF_T0();
     px_end();
     PERF_FLUSHED();
 }
-TH_CODE static void perf_poll(void) {
+TH_PATH static void perf_poll(void) {
     PERF_T0();
     uart_rx_poll();
     ble_perf.poll += PERF_CYC - perf_t;
@@ -555,7 +583,9 @@ TH_CODE static void perf_poll(void) {
 #define TH_PUT(c) sn_put((uint16_t)(c))
 #define TH_PUTS(p, n) sn_puts((p), (n))
 #define TH_END() sn_end()
-#define TH_POLL() uart_rx_poll()
+TH_OUT static void film_between(void); // film_task.h
+#define TH_POLL() (uart_rx_poll(), film_between())
+#define TH_ROW_POLL() film_between()
 #else
 #define TH_FILL(x, y, w, h, colour) lcd_fill((uint16_t)(x), (uint16_t)(y), (uint16_t)(w), (uint16_t)(h), (colour))
 #define TH_WINDOW(x, y, w, h) (lcd_window((uint16_t)(x), (uint16_t)(y), (uint16_t)(w), (uint16_t)(h)), px_begin())
@@ -590,11 +620,11 @@ static uint8_t ble_psram_ok;
 #define LK_GRID (SN_BASE(1) + 1024u)
 #define LK_OK() lk_ok()
 #define LK_FAST __attribute__((section(".low.text"), noinline, optimize("O2", "no-tree-loop-distribute-patterns", "no-tree-vectorize"))) // with the menu's (menu_hw.h)
-TH_CODE static int mn_load(void);
+#define LK_NEED() low_menu()
 TH_CODE static int lk_ok(void) { // the PSRAM works and the fast code is in its place
     static uint8_t in;
     in = in || (ble_psram_ok && mn_load());
-    return in;
+    return in; // LK_NEED brings it back whenever it is needed
 }
 #define LK_PIX(x, y) ((volatile uint16_t *)SN_BASE(0))[(TH_W - 1u - (x)) * SN_LINE + (y)]
 #define LK_HOME_BEGIN() \
@@ -604,6 +634,16 @@ TH_CODE static int lk_ok(void) { // the PSRAM works and the fast code is in its 
 #define LK_HOME_END() (sn_mode = lk_m, sn_pic = lk_p)
 #endif
 #define TH_BSS __attribute__((section(".bss.zz_spectrum"))) // after the other variables: they keep their short offsets
+#ifdef BLE
+static uint8_t ble_psram_ok;
+#define TH_HOLD() low_hold()
+#define TH_FREE(held) low_free(held)
+#define TH_ROWS() ((volatile uint32_t *)(ble_psram_ok ? 0x22080000UL : 0UL)) // 512 KB; the cover and the saved pictures lie below (snap.h)
+#endif
+#ifdef OZ_MENU
+#include "film_hw.h"
+#include "mill_hw.h"
+#endif
 #include "theme.h"
 static struct th_state ths; // what the theme's widgets show: status, clock, and the values and strings from the PC
 
@@ -725,11 +765,37 @@ static void    fl_regs(uint32_t mode, uint32_t cap);
 #define FL_DONE() ROM_CACHE_ON(1)
 #endif
 #define FL_ERASE(offset, size) ROM_FLASH_ERASE((offset), (size))
-#define FL_WRITE(offset, n, buf) ROM_FLASH_WRITE((offset), (n), (buf))
+#define FL_WRITE(offset, n, buf) flash_put((offset), (n), (buf))
+#define FWU_WRITE(offset, n, buf) ROM_FLASH_WRITE((offset), (n), (buf)) // fwup.h copies with every interrupt off
 #define FL_ERASE_BLOCK(offset) flash_erase_block(offset)
 #define LINK_SPEED(index) uart_speed(index)
 #define FL_STATUS(value) ROM_FLASH_STATUS_VOLATILE((value), 1)
 #define FL_PTR(offset) ((const uint8_t *)(XIP + (offset)))
+
+// The ROM's flash_write, with one difference. It copies a page into the controller, which passes it on as one write order, and it holds back only the
+// interrupts of priority 0x20 and lower meanwhile. The keyboard's is above that (0): coming in the middle of the copy it ended the order, and the
+// rest of the page was not written. Seen on the module on 2026-12-25, when upload frames began to arrive while the one before is stored: every try to
+// store a chunk failed. So nothing interrupts the copy here, 45 us of 256 bytes at 48 MHz or 64 at 12 (one line); the receive FIFO has room for 87 us
+// at 921600 baud. The wait for the flash after it, much longer, can be interrupted as before. Between FL_BEGIN and FL_DONE.
+#define ROM_COPY ((void (*)(uint32_t to, const void *from, uint32_t n))0x0000077DUL)
+__attribute__((noinline)) static void flash_put(uint32_t offset, uint32_t n, const uint8_t *buf) {
+#ifdef BLE
+    uint32_t most = fl_mode ? 256u : 64u;
+#else
+    uint32_t most = 64u;
+#endif
+    while (n) {
+        uint32_t k = most - (offset & (most - 1u)), primask;
+        k          = k < n ? k : n;
+        __asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(primask)::"memory");
+        ROM_COPY(XIP + offset, buf, k);
+        __asm__ volatile("msr primask, %0" ::"r"(primask) : "memory");
+        ROM_FLASH_WAIT();
+        offset += k;
+        buf += k;
+        n -= k;
+    }
+}
 
 static void send_reply(uint8_t cmd, uint8_t status, uint32_t value) {
 #ifdef BLE
@@ -750,6 +816,19 @@ static void send_reply(uint8_t cmd, uint8_t status, uint32_t value) {
         uart_putc((char)f[i]);
     }
 }
+
+#ifdef OZ_FWUP
+TH_CODE static void send_sums(uint8_t cmd, uint8_t status, uint32_t value, const uint8_t *data, uint32_t n) { // send_reply with n more bytes (oza_upload.h)
+    const uint8_t f[10] = {0xA5, cmd, 0x00, (uint8_t)(6u + n), 0xFE, status, (uint8_t)value, (uint8_t)(value >> 8), (uint8_t)(value >> 16), (uint8_t)(value >> 24)};
+    uint8_t       sum = 0;
+    for (uint32_t i = 0; i < 10u + n; i++) {
+        uint8_t b = i < 10u ? f[i] : data[i - 10u];
+        sum       = (uint8_t)(sum + (i ? b : 0u));
+        uart_putc((char)b);
+    }
+    uart_putc((char)(uint8_t)~sum);
+}
+#endif
 
 // What the PC app looks for in a file before it writes it to the screen module (pc-app/openzoom_app/screenflash.py, TAG).
 TH_DATA __attribute__((used)) static const char fw_tag[] = "OpenZoom screen firmware v5";
@@ -785,6 +864,17 @@ static uint32_t play_counts(void);
         for (;;) { \
         } \
     } while (0)
+#endif
+TH_CODE static void up_show(void);
+#define UP_SHOW() up_show()
+#ifdef OZ_MENU // the receive ring (rx_ring.h) in its larger place
+static uint8_t      rxq_large;
+TH_FAR_CODE static int rxq_move(int large);
+#define UP_ROOM() (ble_psram_ok && (fast_mode & FM_IRQ) ? 0x8000u : 512u)
+#define UP_WIDE(on) ((on) ? (UP_ROOM() > 512u && rxq_move(1)) : (rxq_large && rxq_move(0)))
+#endif
+#ifdef TH_FAR_CODE
+#define UP_FAR TH_FAR_CODE
 #endif
 #include "oza_upload.h"
 
@@ -1120,6 +1210,7 @@ TH_CODE static void handle_ext(uint8_t cmd, const uint8_t *p, uint16_t n) {
         int changed = th_bmask != mask;
         if (n >= 11 && (p[10] & 0x80u) && (p[10] & 3u) < 3u && (p[10] & 3u) != th_look) { // the look of the built-in pages
             th_look = p[10] & 3u;
+            theme_changed |= th_img == th_default || ml_is(0); // the built-in clock is another one
             mn_want = (uint8_t)((mn_want & 15u) | th_look << 4);
             mn_save = changed = 1;
         }
@@ -1363,7 +1454,17 @@ static void rx_byte(uint8_t b) {
 #define RX_NOW tick_now(CYCLES())
 #define RX_DROP_HALF() (rx.have = 0)
 #define RX_BYTE(b) rx_byte(b)
+#define RX_HOLD() up_cmd
+#ifdef OZ_MENU // during an upload the ring lies in the PSRAM, which has its own controller: the interrupt fills it while the flash is busy (docs/screen-transfer-speed.md)
+#define RXQ_BIG ((uint8_t *)0x221A0000UL) // between FM_OVER and PA_ST (film_hw.h)
+#define RXQ_BIG_SIZE 0x8000u
+#define RX_LOCK() \
+    uint32_t primask; \
+    __asm__ volatile("mrs %0, primask\n cpsid i" : "=r"(primask)::"memory")
+#define RX_UNLOCK() __asm__ volatile("msr primask, %0" ::"r"(primask) : "memory")
+#endif
 #define RXQ_COLD TH_CODE
+#define RXQ_FAR TH_FAR_CODE
 #include "rx_ring.h"
 
 static void uart0_isr(void) {
@@ -1377,7 +1478,16 @@ static void uart0_isr(void) {
 #ifdef BLE
 static void ble_service(void); // ble_radio.h
 static void bhk_irq_restore(void);
+#ifdef OZ_PERF
+#define BLE_SERVICE() \
+    do { \
+        PERF_T0(); \
+        ble_service(); \
+        perf_served(perf_t); \
+    } while (0)
+#else
 #define BLE_SERVICE() ble_service()
+#endif
 #else
 #define BLE_SERVICE()
 #endif
@@ -1748,6 +1858,9 @@ TH_CODE static void self_test(void) {
 #ifdef OZ_MENU
     mn_drop();
 #endif
+#ifdef BLE
+    low_drop();
+#endif
     rest_ok        = ram_test_rest(REST_WORDS) == REST_WORDS;
     uint32_t words = (HI_RAM_END - HI_RAM) / 4u, bad = ram_test(words);
     test_result = bad == words ? 3u : 1u | (bad / 256u) << 24;
@@ -1837,12 +1950,12 @@ TH_CODE __attribute__((optimize("O2"))) static uint32_t speed_test(uint32_t what
     } else if (what == 3u) {
         th_back_rect(0, 0, W, H);
     } else {
-        th_layer_paint(page ? (uint8_t)(page - 1u) : 0, th_motion_at, 0, 0, W, H);
+        TH_VIA(th_layer_paint)(page ? (uint8_t)(page - 1u) : 0, th_motion_at, 0, 0, W, H);
     }
     return (REG(0xE0001004UL) - t0) / clk_mhz;
 }
 
-#ifdef OZ_PERF
+#if defined(OZ_PERF) || defined(OZ_MENU)
 TH_CODE static uint32_t perf_marks(int heap) { // the patterns of ble_bringup, counted as command 0xE2 of the radio does
     if (heap) {
         return ble_words_touched((const uint32_t *)ble_heap_start, __ble_mem_end, 0xA5A5A5A5UL, 0) | ble_heap_size << 16;
@@ -1850,6 +1963,12 @@ TH_CODE static uint32_t perf_marks(int heap) { // the patterns of ble_bringup, c
     const uint32_t *low = (const uint32_t *)__ble_stack_low;
     return (ble_words_touched(low, low + 0x1C00u / 4u, 0xA5A5A5A5UL, 1) + 0x400u) | 0x2000u << 16;
 }
+#endif
+#ifdef OZ_PERF
+TH_CODE static uint32_t perf_link(void) {
+    return (ble_cn_state == 1u) | (uint32_t)(ble_oza.z.open != 0) << 1;
+}
+#include "probe.h"
 #endif
 
 #ifdef OZ_L3D
@@ -1872,8 +1991,22 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
         send_reply(0x78, 0, perf_command(p[2]));
         return;
     }
+    if (p[1] == 0xF1 && n >= 4) { // the speed of the memories (probe.h)
+        uint32_t v = 0, bad = up.active || !power_on ? 1u : pr_command(p[2], p[3], &v);
+        send_reply(0x78, (uint8_t)bad, v);
+        page_change |= p[2] >= 0x20u;
+        return;
+    }
 #endif
 #ifdef OZ_MENU
+    if (p[1] == 0xF2 && n >= 3 && (p[2] == 0xE0 || p[2] == 0xE1)) { // the most stack, the most radio heap used since the start | size << 16
+        send_reply(0x78, 0, perf_marks(p[2] & 1u));
+        return;
+    }
+    if (p[1] == 0xF2 && n >= 3 && p[2] == 0xE2) { // who has the fast RAM | how often it was filled << 16 (low_ram.h)
+        send_reply(0x78, 0, low_has | (uint32_t)low_swaps << 16);
+        return;
+    }
     if (p[1] == 0xF2 && n >= 3) {
         send_reply(0x78, 0, mn_command(p[2]));
         return;
@@ -1904,6 +2037,12 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
         send_reply(0x78, 0, test_report());
         return;
     }
+#ifdef OZ_PERF
+    if (p[1] == 0xF6 || p[1] == 0xF7) { // the measuring build runs code from there
+        send_reply(0x78, 1, 0);
+        return;
+    }
+#endif
     if (p[1] == 0xF6 || p[1] == 0xF7) { // the unused RAM: first bad word, or REST_WORDS if all is right
 #ifdef BLE
         if (up.active || (p[1] == 0xF7 && ble_state == BLE_RUN)) { // F7 writes RAM the ROM's radio code is not proven to leave alone
@@ -1918,6 +2057,9 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
             pc_pages_drop();
 #ifdef OZ_MENU
             mn_drop(); // and over what the menu has there
+#endif
+#ifdef BLE
+            low_drop();
 #endif
             r           = ram_test_rest(REST_WORDS);
             rest_ok     = r == REST_WORDS;
@@ -2048,6 +2190,7 @@ TH_CODE static void draw_status(int all) {
 // firmware has it). Two bytes of register C4 are the empty lines around the picture: a refresh takes 0.0370 ms x (320 + both, without
 // their bit 7), measured (docs/screen-mcu-analysis.md, question 4).
 static uint8_t hz_fast;
+#include "film_task.h"
 
 TH_CODE static void hz_task(void) { // main loop only: no pixel stream and no DMA runs here
     uint8_t want = st.have_status && st.charge;
@@ -2063,6 +2206,25 @@ TH_CODE static void hz_task(void) { // main loop only: no pixel stream and no DM
 }
 #endif
 
+#ifdef OZ_MENU
+// Which look is chosen, before the first page is drawn: the built-in clock depends on it. Only reads; the key store is opened later, at the clock at which it
+// may be written (oks_open).
+TH_FAR_CODE static void look_peek(void) {
+    struct oks_scan r[2];
+    oks_t           o;
+    for (uint32_t i = 0; i < sizeof o; i++) {
+        ((volatile uint8_t *)&o)[i] = 0;
+    }
+    o.fl          = &ble_flash;
+    uint8_t want  = 0x10u; // nothing chosen yet: glass
+    if (!oks_scan_sector(&o, 0, &r[0]) && !oks_scan_sector(&o, 1, &r[1]) && (r[0].hdr || r[1].hdr)) {
+        uint8_t pref = r[r[1].hdr && (!r[0].hdr || oks_newer(r[1].seq, r[0].seq))].pref;
+        want         = pref < 48u ? pref : want;
+    }
+    oks_zero(r, sizeof r); // it holds the key too
+    th_look = want >> 4;
+}
+#endif
 TH_CODE static void load_theme(void) {
     if (!th_valid(FL_PTR(THEME_ADDR), THEME_AREA) && th_valid(FL_PTR(THEME_OLD), THEME_OLD_AREA)) {
         th_use(FL_PTR(THEME_OLD), THEME_OLD_AREA); // sent before the areas moved (oza_upload.h)
@@ -2279,6 +2441,18 @@ TH_CODE static void draw_upload(int first) {
     }
 }
 
+TH_CODE static void up_show(void) { // oza_upload.h: main loop only
+    if (!power_on || page != PAGE_UPLOAD) {
+        return;
+    }
+    if (page_change || up_progress_dirty) {
+        uint8_t first     = page_change;
+        page_change       = 0;
+        up_progress_dirty = 0;
+        draw_upload(first);
+    }
+}
+
 #ifdef OZ_FWUP
 static uint16_t fwu_colour FWU_BSS, fwu_x FWU_BSS;
 static uint8_t  fwu_y FWU_BSS, fwu_h FWU_BSS;
@@ -2344,11 +2518,28 @@ TH_CODE static void pages_task(void) {
         draw_status(0); // only the widgets whose text changed are drawn
         PERF_END(PK_WIDGETS);
     }
+#ifdef OZ_MENU
+    uint8_t tp = page ? (uint8_t)(page - 1u) : 0u;
+    if (tp < th_pages && FM_OK() && fm_of(tp)) {
+        film_task(tp);
+        return;
+    }
+    if (ml_is(tp)) {
+        mill_task();
+        return;
+    }
+#endif
     uint32_t step = th_motion_at, t0 = REG(0xE0001004UL);
     PERF_BEGIN();
+#ifdef BLE
+    low_steps = 1;
+#endif
     if (th_motion(page ? (uint8_t)(page - 1u) : 0, ms_now, 0)) {
         page_change = 1; // it ended early, half drawn: the whole page follows at once
     }
+#ifdef BLE
+    low_steps = 0;
+#endif
     if (step != th_motion_at) {
         PERF_END(PK_STEP);
         t0         = (REG(0xE0001004UL) - t0) / (clk_mhz * 100u);
@@ -2463,6 +2654,7 @@ TH_CODE __attribute__((noinline)) static void app(void) {
     lcd_at = ms_now; // the display's reset begins (lcd_reset_step)
     ble_psram_ok = (uint8_t)ble_psram_up();
     self_test(); // before the radio exists, and while the display has to be waited for anyway: the first page is drawn at 96 MHz
+    PERF_PATH_LOAD();
     clk_auto = clk_mhz == 96u;
     PERF_BOOT(4);
     lcd_init();
@@ -2473,6 +2665,9 @@ TH_CODE __attribute__((noinline)) static void app(void) {
     irq_rx(fast_mode & FM_IRQ);
 #endif
     uart_putc('c'); // progress letters: a boot capture shows how far the start-up got
+#ifdef OZ_MENU
+    look_peek();
+#endif
     load_theme();
     uart_putc('d');
     page = th_start_page();

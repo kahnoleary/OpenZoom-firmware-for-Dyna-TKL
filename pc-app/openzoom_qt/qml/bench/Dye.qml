@@ -25,7 +25,7 @@ C.AbstractButton {
         Rectangle { x: 6; width: 24; height: 24; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: d.colour; border.width: 1; border.color: Ui.light ? "#50000000" : "#60ffffff" }
         Tx { x: 38; anchors.verticalCenter: parent.verticalCenter; text: String(d.colour).toUpperCase(); font.pixelSize: Ui.small; color: Ui.dim; Accessible.ignored: true } }
     Ring { on: d.visualFocus && !pop.visible }
-    C.Popup { id: pop; width: 300; height: contentItem.implicitHeight + 32; padding: 16; y: d.height + 4; x: d.width - width; margins: 8; focus: true; transformOrigin: y < 0 ? C.Popup.BottomRight : C.Popup.TopRight
+    C.Popup { id: pop; closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent; width: 300; height: contentItem.implicitHeight + 32; padding: 16; y: d.height + 4; x: d.width - width; margins: 8; focus: true; transformOrigin: y < 0 ? C.Popup.BottomRight : C.Popup.TopRight
         onAboutToShow: { d.take(d.colour); hx.text = d.colour }
         onClosed: if (lim.running && d.waits) d.say(true)
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Ui.d(110) } NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: Ui.quick; easing.type: Ui.easeIn } }

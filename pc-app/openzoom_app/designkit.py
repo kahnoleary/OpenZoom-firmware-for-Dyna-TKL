@@ -106,6 +106,25 @@ class Kit:
         """Makes the canvas the background."""
         self.pic = T.picture(im)
 
+    def film(self, data):
+        """Makes a film (tools/film/make_film.py) the background. Call it before motion() and sprite(): over a film they move 60 steps a second, not 20."""
+        self.pic = bytes(data)
+
+    def _is_film(self):
+        return bytes(self.pic[:4] if self.pic else b"") == b"OZF1"
+
+    def edges(self):
+        """A dark edge round all letters, so that they can be read over anything. Call it last."""
+        done = {}
+        for w in self.widgets:
+            if 0 < w.font <= len(self.fonts) and w.type not in (T.T_ICON, T.T_PET) and not w.flags & T.F_OUTLINE:
+                if w.font not in done:
+                    done[w.font] = side = 1 if self.fonts[w.font - 1].height < 30 else T.EDGE
+                    self.fonts[w.font - 1] = T.padded(self.fonts[w.font - 1], side=side)
+                w.flags |= T.F_OUTLINE | T.F_TRANS
+                w.y = max(0, w.y - T.EDGE)
+                w.x = max(0, w.x - done[w.font]) if w.align == LEFT else min(WIDTH, w.x + done[w.font]) if w.align == RIGHT else w.x
+
     def motion(self, kind, colour, count, size=2, speed=20, box=(0, 0, WIDTH, HEIGHT), second=None):
         """Small moving dots over the picture; they pass behind the live parts. kind: "fall" (snow, petals), "rise" (bubbles,
         sparks), "twinkle" (stars that stay in place), "drift" (fireflies) or "rain"; count 1 to 32, size 1 to 4 pixels, speed 1 to
@@ -114,7 +133,7 @@ class Kit:
         if self.o.get("motion", True):
             x, y, w, h = box
             self.widgets.append(T.Widget(T.T_MOTION, x, y, 0, size, LEFT, w=w, h=h, fg=T.hex565(colour), alt=T.hex565(second) if second else 0,
-                                         flags=kinds[kind], dec=count, aperiod=speed))
+                                         flags=kinds[kind], dec=count, aperiod=max(1, round(speed / 3)) if self._is_film() else speed))
 
     def sprite(self, frames, legend, kind, count=1, speed=20, box=(0, 0, WIDTH, HEIGHT), trail=0, trail_colour=None, trail_row=0, pace=2, first=0):
         """Small pictures that move along a path and pass behind the live parts, like motion() but drawn by you. frames = one or
@@ -345,7 +364,7 @@ class Kit:
         self.system(x1, y, fid, RIGHT, label)
 
     def theme(self):
-        ws = [T.Widget(T.T_BACKDROP, flags=T.B_PICTURE if len(self.pic) == T.PICTURE_BYTES else T.B_PHOTO, pic=self.pic)] + self.widgets
+        ws = [T.Widget(T.T_BACKDROP, flags=T.B_FILM if self._is_film() else T.B_PICTURE if len(self.pic) == T.PICTURE_BYTES else T.B_PHOTO, pic=self.pic)] + self.widgets
         return T.Theme(T.hex565(self.o["bg"]), int(self.o["start_page"]), ws, self.fonts)
 
 

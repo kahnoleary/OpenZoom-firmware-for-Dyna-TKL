@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The two pictures of docs/ux-screen-menus.md: the menu tree, and the prototype's transition frame by frame.
+"""Two pictures of docs/ux-screen-menus.md: the menu tree, and the menu in both layouts as the firmware draws it, opening and turning.
 
     python make_menus.py tree                      # menu-tree.png
-    python make_menus.py film <folder>             # filmstrip.png, from open.raw, half.raw and theme.raw of firmware/screen/app/test/menu_host.c"""
+    python make_menus.py film MENU_HOST.exe        # filmstrip.png (firmware/screen/app/test/menu_host.c, compiled)"""
 import os
+import struct
+import subprocess
 import sys
+import tempfile
 
 from make_options import words, QColor, QImage, QPainter
 from PIL import Image
@@ -15,7 +18,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "imag
 INK, SOFT, LINE, GREEN = "#1c1f22", "#5d666b", "#9aa3a7", "#2d7a62"
 
 PAGES = (("Home", "the theme, or the built-in one"), ("Picture", "the picture you sent"), ("Theme page 2 to 8", "if the theme has them"),
-         ("System", "if switched on in the app"), ("Weather", "if switched on"), ("Notifications", "if switched on"), ("Now playing", "if switched on"), ("Timer", "if switched on"),
+         ("System info", "if switched on in the app"), ("Weather", "if switched on"), ("Notifications", "if switched on"), ("Now playing", "if switched on"), ("Timer", "if switched on"),
          ("Typing pet", "if switched on"), ("Spectrum", "if switched on"), ("Calendar", "if switched on"), ("Layers", "if switched on"), ("Connections", "if switched on"))
 
 
@@ -52,49 +55,40 @@ def tree():
     wire(x[0] + 270, mid, x[1], mid)
     for i, (name, note) in enumerate(PAGES):
         box(x[2], y0 + i * row, 420, name, note)
-        text("2", "bold", 13, x[2] + 446, y0 + i * row + 24, GREEN, "center")
+        text("1", "bold", 13, x[2] + 446, y0 + i * row + 24, GREEN, "center")
     box(x[0], y0, 270, "Any page", strong=True)
     box(x[1], y0, 290, "Page menu", strong=True)
-    text("1", "bold", 13, x[1] + 312, y0 + 14, GREEN, "center")
-    for a, lines in ((x[0], ("Select: opens the page menu", "Ctrl + knob: page after or before, as today", "Hold Fn+Backspace: home at once")),
-                     (x[1], ("Ctrl + knob: up and down the pages", "Select: opens the page", "Back: to the page you came from", "30 s without a key: the same", "Hold Fn+Backspace: home at once"))):
+    text("0", "bold", 13, x[1] + 312, y0 + 14, GREEN, "center")
+    for a, lines in ((x[0], ("Fn + knob, turned or pressed: opens the page menu", "Fn + knob held on: home at once")),
+                     (x[1], ("Fn + knob turned: up and down the pages", "Pressed: opens the page", "Held: back to the page you came from", "30 s without a key: the same", "Held on: home at once"))):
         for k, t in enumerate(lines):
             text(t, "barlow", 12, a, y0 + 66 + 26 * k, SOFT)
     p.end()
     q.save(os.path.join(OUT, "menu-tree.png"))
 
 
-def frames(path):
-    b, n, out = open(path, "rb").read(), 8 + 320 * 172 * 2, []
-    for i in range(0, len(b), n):
-        px, rgb = memoryview(b[i + 8:i + n]).cast("H"), bytearray(320 * 172 * 3)
-        for k, v in enumerate(px):
-            rgb[3 * k:3 * k + 3] = bytes(((v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31))
-        out.append((int.from_bytes(b[i:i + 4], "little"), int.from_bytes(b[i + 4:i + 8], "little"), Image.frombytes("RGB", (320, 172), bytes(rgb))))
-    return out
+FILM_KEYS = "1:3 700:2 780:2 860:2 940:2 1020:2 1900:1 2000:1"      # opens it, five down to Now playing, two up to Weather (0x39: 1 up, 2 down, 3 select)
+FILM_AT = (0, 130, 690, 960, 1890, 99999)                           # ms: the page, on the way, open, the list rolls, chosen, chosen
 
 
-def film(folder):
-    rows = [("Opening the menu", "open.raw", (0, 2, 4, 6, 9, 17)), ("Back pressed on the way: it turns round from where it is", "half.raw", (0, 2, 3, 4, 7, 16)),
-            ("Over a moving theme (Synthwave)", "theme.raw", (0, 2, 4, 6, 9, 17))]
-    gap, top, lab = 14, 46, 30
-    w, h = gap + 6 * (320 + gap), len(rows) * (top + 172 + lab) + gap
-    im, marks = Image.new("RGB", (w, h), "#e4e6e8"), []
-    for r, (title, name, pick) in enumerate(rows):
-        f, y = frames(os.path.join(folder, name)), r * (top + 172 + lab)
-        marks.append((title, "bold", 14, gap, y + 32, INK))
-        for i, k in enumerate(pick):
-            ms, cols, pic = f[min(k, len(f) - 1)]
-            x = gap + i * (320 + gap)
-            im.paste(pic, (x, y + top))
-            marks.append(("frame %d, %d ms, menu %d of 320" % (min(k, len(f) - 1) + 1, ms, cols), "barlow", 11, x, y + top + 172 + 19, SOFT))
-    q = QImage(im.tobytes(), w, h, w * 3, QImage.Format.Format_RGB888).copy()
-    p = QPainter(q)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for t, kind, cap, x, base, c in marks:
-        p.fillPath(words(t, kind, cap, x, base), QColor(c))
-    p.end()
-    q.save(os.path.join(OUT, "filmstrip.png"))
+def film(host):
+    """Left the List, right the Knob, both with the signs of the start value (thin lines); every pixel of the screen twice as large."""
+    size, gap = 8 + 320 * 172 * 2, 10
+    im = Image.new("RGB", (2 * (640 + gap), len(FILM_AT) * (344 + gap)), "#555555")
+    with tempfile.TemporaryDirectory() as d:
+        for x, layout in enumerate("01"):
+            raw = os.path.join(d, layout)
+            subprocess.run([host, "-", "film", raw, FILM_KEYS], check=True, env=dict(os.environ, MN_LAYOUT=layout), stdout=subprocess.DEVNULL)
+            with open(raw, "rb") as f:
+                b = f.read()
+            times = [struct.unpack_from("<I", b, i)[0] for i in range(0, len(b), size)]
+            for y, ms in enumerate(FILM_AT):
+                n = max([i for i, t in enumerate(times) if t <= ms] or [0])
+                px = struct.unpack_from("<%dH" % (320 * 172), b, n * size + 8)
+                pic = Image.new("RGB", (320, 172))
+                pic.putdata([((c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31) for c in px])
+                im.paste(pic.resize((640, 344), Image.Resampling.NEAREST), (x * (640 + gap), y * (344 + gap)))
+    im.save(os.path.join(OUT, "filmstrip.png"), optimize=True)
 
 
 if __name__ == "__main__":

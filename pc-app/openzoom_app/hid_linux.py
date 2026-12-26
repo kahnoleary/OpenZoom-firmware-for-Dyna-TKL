@@ -11,7 +11,7 @@ import os
 import select
 import time
 
-from .via import TransportError, REPORT
+from .via import TransportError, REPORT, foreign
 
 VID, PID = 0x5542, 0xC987  # stock ID, still used by the firmware today
 IDS = ((0x5542, 0xC987), (0x1209, 0xCA75), (0xFEED, 0x4846))  # also accepts the pid.codes ID (1209:CA75) the project has requested, and our Hall Effect board (zoom_dyna_he)
@@ -136,4 +136,6 @@ class Transport:
                 raise TransportError("Read from the keyboard failed (was it unplugged?).")
             if not d:
                 raise TransportError("Read from the keyboard failed (was it unplugged?).")
-            return d[1:] if len(d) == REPORT + 1 else d
+            d = d[1:] if len(d) == REPORT + 1 else d
+            if not foreign(data, d):
+                return d

@@ -9,7 +9,7 @@ from PySide6.QtCore import QPointF, Qt                             # noqa: E402
 from PySide6.QtGui import QColor                                   # noqa: E402
 from PySide6.QtTest import QTest                                   # noqa: E402
 from test_qt_preview import QML, app, window, pump                 # noqa: E402,F401
-from test_qt_ux import connected, item                             # noqa: E402
+from test_qt_ux import connected, item, wait                           # noqa: E402
 from openzoom_app import settings, theme                           # noqa: E402
 from openzoom_qt import backdrop as B                              # noqa: E402
 from openzoom_qt.backend import DARK_ACCENTS, QUIET                # noqa: E402
@@ -53,17 +53,21 @@ def test_style_setting(app, window):                                # noqa: F811
 
 def test_a_second_click_closes_a_list(app, window):                 # noqa: F811
     """It used to close when the button went down and open again when it came up."""
+    from PySide6.QtCore import QObject
     win, backend, warnings = window
     connected(app, backend)
-    backend.nav.go("keymap")
-    pump(app, .3)
-    field = item(win, "category")
+    backend.nav.go("theme")
+    wait(app, lambda: item(win, "preset") is not None)
+    pump(app, .6)
+    field = item(win, "preset")
+    pop = next(o for o in field.findChildren(QObject) if o.metaObject().className().startswith("QQuickPopup"))
     at = field.mapToScene(QPointF(20, 15)).toPoint()
-
     for expected in (True, False, True):
-        QTest.mouseClick(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+        QTest.mousePress(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+        pump(app, .25)                                              # as slowly as a hand does it
+        QTest.mouseRelease(win, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
         pump(app, .3)
-        assert field.property("listOpen") is expected
+        assert pop.property("visible") is expected
     backend.nav.go("speed")                                         # leaving the page takes its list along
-    pump(app, .4)
-    assert field.property("listOpen") is False and not warnings
+    pump(app, .6)
+    assert pop.property("visible") is False and not warnings

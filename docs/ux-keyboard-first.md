@@ -1,7 +1,7 @@
 # The keyboard is the interface
 
-Status: **this is the app's window since 2026-12-24**, after the owner had used it with the real keyboard. The window before it is **deprecated**: it still opens with
-`python -m openzoom_qt --old`, gets no new functions and will be removed. Automatic tests use a stand-in keyboard (`OZ_PRETEND=1`). The code is in `pc-app/openzoom_qt/qml/bench`, the drawing and its data in `boardbridge.py` and `boardshape.py`.
+Status: **this is the app's window since 2026-12-24**, after the owner had used it with the real keyboard. The window before it was
+**removed** in version 1.1. Automatic tests use a stand-in keyboard (`OZ_PRETEND=1`). The code is in `pc-app/openzoom_qt/qml/bench`, the drawing and its data in `boardbridge.py` and `boardshape.py`.
 The first pictures were a mockup ([ux/keyboard-first.qml](ux/keyboard-first.qml)).
 Labels: **[measured]**, **[photo]** = maker's or owner's pictures, **[assumed]**.
 

@@ -12,6 +12,7 @@
 #define ZH_RAISE_AT 1   // this many doubles and the key gets a filter
 #define ZH_FILTER_MIN 15 // longer than nearly every bounce (tests/smart)
 #define ZH_FILTER_MAX 25
+#define ZH_CALM 1000 // so many presses in a row without a break or a long bounce, and the filter goes again
 
 typedef struct {
     uint32_t presses; // stops at 24 bits
@@ -20,6 +21,7 @@ typedef struct {
     uint8_t  doubles, filter;
     uint8_t  recent; // share of long bounces lately, 255 = every press (about the last 32 presses count)
     bool     bad, been_up;
+    uint16_t calm; // clean presses in a row, not kept in flash
 } zh_key_t;
 
 // A press or release was reported to the PC. bounces: false when debounce is off, where raw bounces look like presses.
@@ -33,6 +35,8 @@ static inline void zh_edge(zh_key_t *k, bool pressed, uint32_t now, bool bounces
     if (k->presses && bounces) {
         if (k->bad) k->recent += (255 - k->recent + 31) / 32;
         else k->recent -= (k->recent + 31) / 32;
+        k->calm = k->bad ? 0 : k->calm + 1;
+        if (k->calm >= ZH_CALM) k->calm = k->filter = 0; // it was one bad moment: the release is instant again
     }
     uint32_t gap = now - k->up_at;
     k->bad       = false;

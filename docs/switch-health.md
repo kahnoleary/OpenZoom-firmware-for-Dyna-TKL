@@ -1,9 +1,9 @@
 # Switch health
 
-The keyboard counts how often each key is pressed and how often its contact bounces, and the app's page **Switch health** shows it on a coloured keyboard. Status: built, not tested on hardware.
+The keyboard counts how often each key is pressed and how often its contact bounces, and the app's page **Switch health** shows it on a coloured keyboard. Status: tested on hardware (basic); the limits below are from the numbers of one keyboard.
 
-- **Fine / Getting worn / Worn.** Worn means the contact broke while the key was down, at least twice: the key would type double. Clean or replace that switch. "Getting worn" is a first guess (a long bounce in a quarter of the last presses, or one double) and may change.
-- **It helps itself.** A key that typed double once gets a filter: its release is reported 15 to 25 ms later, so a short break no longer ends the press. A press is never delayed. The app tells you on the Keyboard page.
+- **Fine / Getting worn / Worn.** What counts is the share. A key that typed double once or twice in thousands of presses is fine: good switches do that. *Getting worn*: at least 3 doubles and one in 500 presses, or a long bounce in a quarter of the last presses. *Worn*: at least 5 and one in 100, or a long bounce in half of them. Clean or replace that switch.
+- **It helps itself.** A key that typed double once gets a filter: its release is reported 15 to 25 ms later, so a short break no longer ends the press. A press is never delayed. After 1,000 clean presses in a row the filter goes again. The app tells you about a worn key on the Keyboard page.
 - **Most used and never used keys** come from the same counts. Keys you never use are good places for macros.
 - Put a new switch in? Click the key, then hold **New switch in this key**.
 

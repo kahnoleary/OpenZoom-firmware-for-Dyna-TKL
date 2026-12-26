@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from PIL import Image                                               # noqa: E402
 
-from openzoom_app import designkit as K, private_themes, screentheme as T      # noqa: E402
+from openzoom_app import designkit as K, film as FILM, private_themes, screentheme as T      # noqa: E402
 from openzoom_app.designs import CLOCKF, SANS                       # noqa: E402
 
 W, H = K.WIDTH, K.HEIGHT
@@ -111,13 +111,20 @@ def demo_frames(size=112, count=MOST):
 
 
 # ---------------------------------------------------------------- the theme
-def build(name, back, frames, at, pace=1, strip=40, clock=(12, 25, 146, 46), stars=10, accent="#ffb060"):
-    """-> the bytes of the theme."""
-    parts = tiles(frames, at[0], at[1], strip)
+def build(name, back, frames, at, pace=1, strip=40, clock=(12, 25, 146, 46), stars=10, accent="#ffb060", film=None, snow=0):
+    """-> the bytes of the theme. film: an .ozf file's bytes, in place of the background and the frames."""
+    parts = [] if film else tiles(frames, at[0], at[1], strip)
 
     @K.design(name, text="#f2eee8", dim="#a8a29a", back=("#05060c", "#181420"), accent=accent, caps=accent)
     def look(k):
-        k.pic = T.picture(back.convert("RGB"))                      # 1. the still background: full colour
+        if film:
+            k.film(film)
+        else:
+            k.pic = T.picture(back.convert("RGB"))                  # 1. the still background: full colour
+        if snow:                                                    #    live snow, a third of it larger and faster
+            k.motion("fall", "#cfeaff", max(1, snow - snow // 3), 1, 10)
+            if snow > 2:
+                k.motion("fall", "#e6f6ff", snow // 3, 2, 18)
         if stars:
             k.motion("twinkle", "#ffffff", stars, 1, 8, box=(0, 0, W, H // 2), second="#ffd8b0")       # 2. dots
         for box, cut in parts:                                      # 3. the moving part: plays its frames in its place
@@ -125,9 +132,11 @@ def build(name, back, frames, at, pace=1, strip=40, clock=(12, 25, 146, 46), sta
         k.rows(SANS, 14, 84, 157, 12, 308, conn=accent, date="#f2eee8", value="#ffffff", battery="#f2eee8", label="#a8a29a",
                caps=("#100c08", accent), mid_at=K.LEFT)             # 4. the text, always on top
         k.clock(*clock, CLOCKF, K.LEFT, "#ffffff")
+        if film:
+            k.edges()                                               #    a dark edge: the film moves behind the letters
 
     theme, missing = K.build(dict(T.DEFAULT_OPTIONS, **T.PRESETS[name]))
-    blob = theme.build()                                            # says so if the theme is over the screen's 2 MB
+    blob = theme.build()                                            # says so if the theme is over the screen's 9.25 MB
     T.parse(blob)
     return blob
 
@@ -162,6 +171,8 @@ def main(argv=None):
     ap.add_argument("--width", type=int, help="scale the pictures to this many screen pixels")
     ap.add_argument("--pace", type=int, default=1, help="steps of 50 ms each picture stays (1 = fastest)")
     ap.add_argument("--clock", type=numbers(4), default=(12, 25, 146, 46), help="x,y,width,height of the clock")
+    ap.add_argument("--film", help="a film (.ozf, tools/film/make_film.py) in place of the background and the frames")
+    ap.add_argument("--snow", type=int, default=0, help="live snowflakes, 0 to 32")
     ap.add_argument("--stars", type=int, default=10, help="twinkling dots, 0 to 32")
     ap.add_argument("--out", default=str(private_themes.folder()), help="folder for the theme")
     a = ap.parse_args(argv)
@@ -171,9 +182,15 @@ def main(argv=None):
             back = ImageOps.fit(im.convert("RGB"), (W, H), Image.LANCZOS)
     else:
         back = demo_sky()
-    frames = load_frames(a.frames, a.width) if a.frames else demo_frames(a.width or 112)
+    clip = None
+    if a.film:
+        with open(a.film, "rb") as f:
+            clip = f.read()
+        if FILM.length(clip) != len(clip):
+            sys.exit(a.film + " is not a film (.ozf).")
+    frames = [] if clip else load_frames(a.frames, a.width) if a.frames else demo_frames(a.width or 112)
     try:
-        blob = build(a.name, back, frames, a.at, a.pace, clock=a.clock, stars=a.stars)
+        blob = build(a.name, back, frames, a.at, a.pace, clock=a.clock, stars=a.stars, film=clip, snow=a.snow)
     except T.ThemeError as e:
         sys.exit(str(e))
     os.makedirs(a.out, exist_ok=True)
@@ -181,6 +198,11 @@ def main(argv=None):
     with open(path, "wb") as f:
         f.write(blob)
     gif = os.path.join(a.out, a.name + " preview.gif")
+    if clip:
+        count, rate = FILM.frames_rate(clip)
+        preview(blob, gif, min(160, count * 20 // rate))
+        print("%s: %d KB of %d, a film of %d pictures, %.1f s a loop" % (path, len(blob) // 1024, T.MAX_IMAGE // 1024, count, count / rate))
+        return 0
     preview(blob, gif, min(128, len(frames) * a.pace))
     print("%s: %d KB of %d, %d pictures, %.1f s a loop" % (path, len(blob) // 1024, T.MAX_IMAGE // 1024, len(frames), len(frames) * a.pace * 0.05))
     print("preview: " + gif)

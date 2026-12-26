@@ -9,7 +9,7 @@
 // Boot-loader commands sent, all fixed in this file: read enable (6), read flash (8), leave (0x10), read
 // flash ID (0x23), status register (0x1B) and MD5 of a flash range (0x1F, read only); for the write test only: block erase (12) and write flash (2),
 // refused by this code outside ZD_SCREEN_ROM_TEST_START..END (a range that is blank on the stock module) or,
-// in a restore build and restore session only, 0..ZD_SCREEN_ROM_FW_END (the firmware area, up to the GIF animations),
+// in a restore build and restore session only, 0..ZD_SCREEN_ROM_FW_END (all that the maker's firmware stored there),
 // and a status-register write (0x1D) in its volatile form only (lost at power-off), with exactly two
 // values: protection off (SR1 0x00) or back on (SR1 0x7C as found), SR2 always 0x02 (quad mode kept on).
 // There is no run command, no chip erase and no permanent status-register write here.
@@ -22,9 +22,10 @@
 #define ZD_SCREEN_ROM_MAX_READ 256
 #define ZD_SCREEN_ROM_TEST_START 0x70000UL // erase/write test window, inclusive
 #define ZD_SCREEN_ROM_TEST_END 0x80000UL   // exclusive
-// Restore build only (ZD_SCREEN_ROM_RESTORE=yes) and only in a session armed for restore: the module's
-// firmware area, which also covers everything the maker's firmware stored below the animations (docs/investigation-screen-firmware.md).
-#define ZD_SCREEN_ROM_FW_END 0xB40000UL // the GIF animations start here; the app saves the whole flash before the maker's data is first overwritten
+// Restore build only (ZD_SCREEN_ROM_RESTORE=yes) and only in a session armed for restore: from 0 up to here the maker's firmware keeps
+// its program, letters and pictures (docs/investigation-screen-firmware.md). Our own screen firmware uses the flash differently
+// (firmware/screen/app/oza_upload.h): the firmware to 0x200000, a new one on its way to 0x400000, the GIF to 0x6B0000, the theme to 0xFF0000.
+#define ZD_SCREEN_ROM_FW_END 0xB40000UL // (until 2026-12-25 our GIF began here); the app saves the whole flash before the maker's data is first overwritten
 #ifndef ZD_SCREEN_ROM_RESTORE
 #    define ZD_SCREEN_ROM_RESTORE 0
 #endif

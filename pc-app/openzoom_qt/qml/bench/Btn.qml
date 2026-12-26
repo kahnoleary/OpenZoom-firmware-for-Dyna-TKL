@@ -18,6 +18,8 @@ C.AbstractButton {
     hoverEnabled: true; focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.42
     onClicked: if (busy) return
+    Keys.onReturnPressed: click()
+    Keys.onEnterPressed: click()
     Accessible.role: Accessible.Button; Accessible.name: text; Accessible.description: busy ? "Working" : ""
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     background: Item {

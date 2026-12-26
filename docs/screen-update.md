@@ -18,7 +18,7 @@ Page **Updates**, part **Screen firmware**, **Check for a new version**:
 
 1. Looks up the newest release on GitHub (pre-releases count, drafts never) and finds `openzoom_screen_<tag>.bin` with its
    `.sha256`. Nothing else is downloaded.
-2. Downloads both and checks: SHA-256, size (0x30000 = 196,608 bytes since v1.0.0, 0x26000 = 155,648 before) and that the file holds our tag
+2. Downloads both and checks: SHA-256, size (whole 4 KB blocks from 0x30000 on; 0x9F000 = 651,264 bytes since v1.1.0, 0x30000 in v1.0.0, 0x26000 before) and that the file holds our tag
    `OpenZoom screen firmware v5` exactly once. Anything else is never written.
 3. Explains what is about to happen and asks for a yes.
 4. Asks the screen to restart (command 0x7E, only when our own firmware answers) and arms the keyboard (HID command 0x2C): the module's boot ROM greets only
@@ -36,10 +36,19 @@ Page **Updates**, part **Screen firmware**, **Check for a new version**:
 
 The app keeps the live feed and the spectrum quiet while this runs (they hold the screen link otherwise).
 
-## With the progress on the screen (fwup.h, test version of the screen firmware only)
+## From v1.0.0 to v1.1.0
+The new image is more than three times as big. The keyboard firmware and the app of v1.0.0 already take it, so any order of updating works. The first time goes
+through the boot ROM: top half off and on once, a bit over 2 minutes [calculated] with a dark screen (about 5 before), and from then on with the progress below. The radio words move with it from the
+module itself; the app first saves that part (192 KB) in the backup folder when no backup there has them. Theme, GIF and pairing key stay.
+Tested against the model of the module, also with the app code of v1.0.0 and broken off at ten places (`tests/test_update_from_1_0.py`); **not yet on a keyboard from v1.0.0 itself**.
+
+## With the progress on the screen (fwup.h, since v1.1.0)
 Status: **[HW]**, twice, on one module (2026-12-24, there and back): a version of 651,264 bytes in which 46 of 159 pieces differed, the first 4 KB among them. Sending took 63 seconds,
 putting it into place and restarting 6. The checksum was right, the radio words were kept, two restarts after it were fine. The power cuts were only tried on the PC, with
 the firmware's own code against a simulated flash.
+
+Pieces that the running version has already are not sent: the app asks for their CRC-32 sums (0x63 n = 13) and the screen copies them itself (n = 14). Then the whole new
+version is checked as before; if the sum is wrong, everything is sent. **[tested in simulation]**
 
 A screen whose firmware knows it gets the new one while the old one runs. The app tries this first (`fwup.py`, also used by `tools/screenwrite.py`) and
 takes the way above for every other screen, for the first installation, and as the repair.

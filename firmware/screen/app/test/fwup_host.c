@@ -24,6 +24,13 @@ static void send_reply(uint8_t cmd, uint8_t status, uint32_t value) {
     last_status = status;
     last_value  = value;
 }
+static uint8_t  sums_[256];
+static uint32_t sums_n;
+static void send_sums(uint8_t cmd, uint8_t status, uint32_t value, const uint8_t *data, uint32_t n) {
+    send_reply(cmd, status, value);
+    memcpy(sums_, data, n);
+    sums_n = n;
+}
 enum { RESET = 1, POWER_OFF = 2 };
 static void op(uint32_t at, uint32_t n) {
     if (at < up_from || at + n > up_to) {
@@ -141,6 +148,82 @@ static uint8_t install(uint32_t size) {
     fwu_size = 0;
     return command(0x63, p, 10);
 }
+static uint8_t sums(uint32_t first, uint32_t count) {
+    const uint8_t p[5] = {0, 13, (uint8_t)first, (uint8_t)(first >> 8), (uint8_t)count};
+    sums_n = 0;
+    return command(0x63, p, 5);
+}
+static uint8_t take(uint32_t at, uint32_t from, uint32_t n) {
+    uint8_t p[14] = {0, 14};
+    put32(p + 2, at);
+    put32(p + 6, from);
+    put32(p + 10, n);
+    return command(0x63, p, 14);
+}
+// The sums of what runs, and a new firmware of which the part 0x2000..0x31000 comes from there (0x1004 further on in the old one).
+static void parts(void) {
+    static uint8_t s[NEW_SIZE + 0x1000u], empty[NEW_SIZE];
+    uint8_t        p[8 + CHUNK_MAX] = {0};
+    const uint32_t total = NEW_SIZE + 0x1000u, a = 0x2000, b = 0x31000, shift = 0x1004;
+    memcpy(empty, old_, NEW_SIZE);
+    memset(empty + 0x2FF00, 0xFF, 256);
+    for (uint32_t k = 0; k < NEW_SIZE / 256u; k += FWU_SUMS) {
+        uint32_t n = NEW_SIZE / 256u - k < FWU_SUMS ? NEW_SIZE / 256u - k : FWU_SUMS;
+        EXPECT(sums(k, n) == UP_OK && last_value == k && sums_n == 4u * n);
+        for (uint32_t i = 0; i < n; i++) {
+            EXPECT(get32(sums_ + 4u * i) == ~crc32_add(0xFFFFFFFFu, empty + (k + i) * 256u, 256));
+        }
+    }
+    EXPECT(sums(0, 0) == UP_BAD_REQUEST && sums(0, FWU_SUMS + 1u) == UP_BAD_REQUEST && sums(FWU_STAGE / 256u - 1u, 2) == UP_BAD_REQUEST && !sums_n);
+    radio = 1; // not over Bluetooth
+    EXPECT(sums(0, 1) == UP_BAD_REQUEST && !sums_n);
+    radio = 0;
+    EXPECT(take(8, 0, 8) == UP_NO_SESSION); // nothing comes in
+    put32(p + 1, 0x20000);
+    p[5] = 1;
+    EXPECT(command(0x60, p, 6) != UP_OK || take(0, 0, 8) == UP_NO_SESSION); // a theme does
+    p[0] = 0, p[1] = 1;
+    command(0x63, p, 2);
+    bad = 0; // that one belongs elsewhere
+
+    memset(s, 0xFF, 0x1000);
+    put32(s + 4, NEW_SIZE);
+    memcpy(s + 0x1000, new_, NEW_SIZE);
+    memcpy(s + 0x1000 + a, empty + a + shift, b - a);
+    memcpy(new_ + a, empty + a + shift, b - a);
+    uint32_t crc = ~crc32_add(0xFFFFFFFFu, s + 4, total - 4u);
+    put32(p + 1, total);
+    p[0] = 0, p[5] = 2;
+    EXPECT(command(0x60, p, 6) == UP_OK);
+    EXPECT(take(0, 0, 8) == UP_BAD_REQUEST); // the first bytes are the mark that makes it whole: only ever sent
+    for (uint32_t at = 0; at < total;) {
+        uint32_t n = total - at < CHUNK_MAX ? total - at : CHUNK_MAX;
+        if (at == a + 0x1000u) {
+            EXPECT(take(at, FWU_STAGE - 8u, 16) == UP_BAD_REQUEST && take(at, 0xFFFFFFF8u, 16) == UP_BAD_REQUEST);
+            EXPECT(take(at, 0, 0) == UP_BAD_REQUEST && take(at, 0, 12) == UP_BAD_REQUEST && take(at + 4u, 0, 8) == UP_BAD_REQUEST);
+            EXPECT(take(at, 0, 0xFFFFFFF8u) == UP_BAD_REQUEST && take(at, 0, total) == UP_BAD_REQUEST);
+            EXPECT(take(at + 8u, 0, 8) == UP_WRONG_OFFSET && last_value == at);
+            EXPECT(take(at, a + shift, 0x4000) == UP_OK && last_value == at + 0x4000u);
+            EXPECT(take(at, a + shift, 0x4000) == UP_OK && last_value == at + 0x4000u); // its answer was lost
+            EXPECT(take(at + 0x4000u, a + shift + 0x4000u, b - a - 0x4000u) == UP_OK && last_value == b + 0x1000u);
+            at = b + 0x1000u;
+            continue;
+        }
+        if (at < a + 0x1000u && at + n > a + 0x1000u) {
+            n = a + 0x1000u - at;
+        }
+        put32(p + 1, at);
+        memcpy(p + 5, s + at, n);
+        EXPECT(command(0x61, p, 5u + n) == UP_OK);
+        at += n;
+    }
+    put32(p + 1, total);
+    put32(p + 5, crc);
+    EXPECT(command(0x62, p, 9) == UP_OK && !memcmp(flash_ + FWU_STAGE + 4u, s + 4, total - 4u) && !memcmp(flash_, old_, NEW_SIZE));
+    for (uint32_t at = 0x2FF00; at < 0x2FF00 + 64u; at += 8u) { // the words of the old one went nowhere
+        EXPECT(memcmp(flash_ + FWU_STAGE + 0x1000u + 0x2FF00u - shift + at - 0x2FF00u, old_ + at, 8));
+    }
+}
 // The module starts: 1 = a firmware runs, 0 = nothing to start (the boot ROM waits for the keyboard).
 static int boot(void) {
     for (int n = 0; n < 20; n++) {
@@ -175,6 +258,9 @@ int main(void) {
     for (uint32_t i = 0; i < 72; i++) {
         old_[0x2FF00 + i] = (uint8_t)(i * 5u + 1u); // made-up words
     }
+    fresh();
+    parts(); // also gives the new one its parts of the old
+    memset(new_ + 0x2FF00, 0xFF, 256);
     memcpy(want, new_, NEW_SIZE);
     memcpy(want + 0x2FF00, old_ + 0x2FF00, 256);
 

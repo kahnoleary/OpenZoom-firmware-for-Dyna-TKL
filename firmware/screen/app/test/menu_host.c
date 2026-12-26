@@ -55,6 +55,9 @@ static void key_poll(void);
 #define LK_PIX(x, y) ((volatile uint16_t *)SN_BASE(0))[(TH_W - 1u - (x)) * SN_LINE + (y)]
 #define LK_HOME_BEGIN() uint8_t lk_m = sn_mode, lk_p = sn_pic; sn_mode = SN_ONLY; sn_pic = 0
 #define LK_HOME_END() (sn_mode = lk_m, sn_pic = lk_p)
+static uint32_t ml_ram[27520 + 64]; // Milled, the built-in clock in a look (mill.h)
+#define ML_BASE ((uintptr_t)ml_ram)
+#define ML_ASIDE() (sn_mode != SN_OFF)
 #include "../theme.h"
 
 // ---- the panel's refresh: every line shown at its time; what stood in the display's memory then
@@ -187,6 +190,18 @@ static void home(int all) {
 #define MN_LOAD() 1
 static uint8_t layout;
 static uint32_t grid_ram[256];
+static uint8_t mn_state;
+static int     mn_is_mill(void) { return page != 1u && ml_is(home_page); }
+static void    mn_mill_home(void) { // as mn_film_home in menu_hw.h
+    uint8_t m = sn_mode, p = sn_pic;
+    sn_mode = SN_ONLY, sn_pic = 0;
+    if (mn_state) home(1);
+    else th_draw(&s, home_page, 1);
+    sn_mode = m, sn_pic = p;
+}
+#define MN_FILM() mn_is_mill()
+#define MN_FILM_HOME() mn_mill_home()
+#define MN_FILM_BUSY() (ml_is(home_page) && (ml.moves || !ml_on))
 #include "../menu.h"
 
 // ---- keys at given times
@@ -231,7 +246,10 @@ static void     turn(void) { // one turn of the main loop, as in screen.c
         tick = MN_NOW / 100u;
         home(0);
     }
-    th_motion(home_page, MN_NOW, 0);
+    if (ml_is(home_page)) { // mill_task
+        if (!ML_ASIDE()) ml_step(MN_NOW);
+    } else
+        th_motion(home_page, MN_NOW, 0);
     mn_page_rests(moving, drawn_at);
 }
 
@@ -267,13 +285,14 @@ int main(int argc, char **argv) {
         theme = img;
     }
     for (int i = 0; i < 2; i++) memset(psram[i] + 27520, 0xA5, 256);
+    memset(ml_ram + 27520, 0xA5, 256);
     memset(grid_ram + 190, 0xA5, 4 * 66);
+    if (getenv("MN_LOOK")) th_look = (uint8_t)atoi(getenv("MN_LOOK"));
     th_use(theme, sizeof img);
     th_state_basic(&s, 0, 64, 1, 5, 0, 0, 36540, 2026, 12, 24, 4);
     s.val[24] = 4, s.val[0] = 54, s.val[30] = 3, s.valid = 1ull << 24 | 1ull << 0 | 1ull << 30;
     strcpy(s.str[1], "Berlin"), strcpy(s.str[0], "Night Owl - Open Road");
     if (getenv("MN_PAGE")) page = (uint8_t)atoi(getenv("MN_PAGE"));
-    if (getenv("MN_LOOK")) th_look = (uint8_t)atoi(getenv("MN_LOOK"));
     if (getenv("MN_LAYOUT")) layout = (uint8_t)atoi(getenv("MN_LAYOUT"));
     free_run = getenv("MN_NOTE") != 0;
     home(1);
@@ -328,7 +347,7 @@ int main(int argc, char **argv) {
         if (!(i % 7u)) { // let it come to rest and look
             keys_n = 0;
             memset(keys, 0, sizeof keys);
-            for (uint32_t k = 0; k < 3000u && (mn_state == MN_MOVE || k < 400u); k++) turn();
+            for (uint32_t k = 0; k < 3000u && (mn_state == MN_MOVE || k < 400u || (mn_is_mill() && ml.moves)); k++) turn();
             CHECK(mn_state != MN_MOVE, "it never comes to rest");
             CHECK((mn_state == MN_OPEN) == mn_go, "it rests at the wrong end");
             opened += mn_state == MN_OPEN, shut += mn_state == MN_SHUT;
@@ -344,6 +363,7 @@ int main(int argc, char **argv) {
         }
         for (int g = 0; g < 2; g++)
             for (uint32_t k = 0; k < 64u; k++) CHECK(psram[g][27520 + k] == 0xA5A5A5A5u, "written behind a picture");
+        for (uint32_t k = 0; k < 64u; k++) CHECK(ml_ram[27520 + k] == 0xA5A5A5A5u, "written behind the clock's picture");
         for (uint32_t k = 190; k < 256u; k++) CHECK(grid_ram[k] == 0xA5A5A5A5u, "written behind the grid");
     }
     printf("%u keys, %u times at rest in the menu, %u on a page, pages seen %x%s\n", count, opened, shut, seen_pages, fail ? "" : ", all right");

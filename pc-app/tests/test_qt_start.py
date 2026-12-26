@@ -1,4 +1,4 @@
-"""Which window a start of the app opens, and that the present one asks before it quits during a screen write. The whole program (openzoom_qt.main) with the
+"""A start of the app opens its window, and that asks before it quits during a screen write. The whole program (openzoom_qt.main) with the
 stand-in keyboard, in a process of its own."""
 import os
 import subprocess
@@ -24,8 +24,6 @@ def after(self, win):
 
     def look():
         print("window:", win.title(), "| keyboard in the middle:", bench)
-        if "--old" in sys.argv:
-            return self.confirmedQuit()
         self._writing = lambda: True
         self.quit_app()
         QTimer.singleShot(400, answer)
@@ -50,7 +48,6 @@ sys.exit(main.main())
 
 def start(tmp_path, *args):
     env = dict(os.environ, OZ_PRETEND="quiet", QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", APPDATA=str(tmp_path), PYTHONUTF8="1")
-    env.pop("OZ_OLD", None)
     r = subprocess.run([sys.executable, "-c", RUN, *args], capture_output=True, text=True, encoding="utf-8", timeout=90, env=env, cwd=APP)
     assert r.returncode == 0 and "QML:" not in r.stdout, r.stdout + r.stderr
     return r.stdout
@@ -58,15 +55,5 @@ def start(tmp_path, *args):
 
 def test_a_plain_start_opens_the_present_window_and_it_asks_before_quitting(tmp_path):
     out = start(tmp_path)
-    assert "old window" not in out and "keyboard in the middle: True" in out
+    assert "keyboard in the middle: True" in out
     assert "asks: 1 | still running: True" in out and "quits after the yes: True" in out
-
-
-def test_the_deprecated_window_still_opens_and_says_so(tmp_path):
-    out = start(tmp_path, "--old")
-    assert "no longer developed" in out and "deprecated" in out and "keyboard in the middle: False" in out
-
-
-def test_which_window():
-    from openzoom_qt.main import old_window
-    assert old_window(["x", "--old"]) and not old_window(["x"]) and not old_window(["x", "--next", "--minimized"])

@@ -103,12 +103,19 @@ class FakeKeyboardScreen:
         self.drop_answer_at = drop_answer_at
         self.answers = 0
 
+    quiet = False                              # True: a keyboard that knows the pieces with one answer for the whole frame (oza.QUIET)
+
     def write(self, r):
-        self.out.append(bytes([0x1C, (r[1] & 0xC0) | 1]) + bytes(30))
+        if r[1] & 0x3F == oza.QUIET and not self.quiet:
+            self.out.append(bytes([0x1C, r[1] & 0xC0]) + bytes(30))
+            return True
+        if r[1] != oza.QUIET | 0x80:
+            self.out.append(bytes([0x1C, (r[1] & 0xC0) | 1]) + bytes(30))
         off = r[2] | r[3] << 8
         if off == 0:
             self.frame = bytearray()
-        self.frame += r[8:8 + r[5]]
+        part = bytes(r[8:8 + r[5]])
+        self.frame += oza.scramble(part, r[4], off) if r[1] & 0x3F in (oza.QUIET, oza.SCRAMBLED) else part
         if not r[1] & 0x80:
             f = bytearray(self.frame)
             if f[1] == 0x64 and self.keyboard_knows_speed:   # new keyboard firmware marks the frame

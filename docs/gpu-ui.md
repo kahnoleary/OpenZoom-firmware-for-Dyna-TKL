@@ -32,8 +32,7 @@ The window is `qml/bench/Bench.qml`, with the drawn keyboard in the middle: [ux-
 - **`uxbridge.py`**, what the window itself needs: `nav` (pages by name, old names still work), `reach` (what works over the present link, and why not), `sync` (what the
   keyboard would forget; one save, one undo).
 - **`qml/bench/`**: the window, one file per page (`KeysBench.qml` ...), and its small parts. Colours and sizes only in `Ui.qml`.
-- **`qml/`**: **deprecated**, the window before it (`python -m openzoom_qt --old`): no new functions there, it will be removed. A few parts are still shared. `Main.qml` is its window. `AreaMenu`, `DeviceLine`, `SaveBar`, `KeyboardView` (the one drawing), one file per page (`KeymapPage.qml` ...), and small parts:
-  `Page`, `Section`, `SetRow`, `Fold`, `Bar`, `Toggle`, `Dropdown`, `Segmented`, `MorphButton`, `HoldButton` ... Colours and sizes only in `Theme.qml`. A new file needs a line in `qmldir`.
+- **`qml/`** itself holds only what lies under the Glass style (`Theme.qml`, `GlassPane.qml`, `Sheet.qml`). The window before this one was removed in version 1.1; git keeps it.
 - Background jobs keep away while an upload, a theme or screen write or a firmware flash runs; auto connect backs off after failed attempts.
 - **Tests** use a stand-in keyboard (`tests/fakevia.py`), never a real one. `tests/test_qt_ux.py` opens every page and checks menu, links, saving, undo and putting back.
   `OZ_SHOTS=<folder> OZ_LOOKS=light,dark,narrow,off,ble` saves pictures of all pages. `python tools/ux_coverage.py` checks that no function got lost.

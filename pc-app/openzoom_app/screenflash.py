@@ -16,7 +16,7 @@ import os
 import re
 import time
 
-from . import radiowords
+from . import oza, radiowords
 from . import updater as U
 
 FW_END = 0x26000                 # the firmware area of the module
@@ -138,6 +138,8 @@ class Rom:
 
     def __init__(self, transport, clock=time.monotonic, sleep=time.sleep):
         self.t, self.clock, self.sleep = transport, clock, sleep
+        self.scrambles = None                             # does the keyboard take scrambled data (sub 14)? None: not asked yet
+        self.seed = 0
 
     def ask(self, sub, extra=b""):
         """-> the keyboard's 32 byte answer: [0] 0x2C, [1] sub, [2] accepted (or the step), [3] error and flags (0x80 data, 0x40 restore build)."""
@@ -173,8 +175,28 @@ class Rom:
             raise FlashError("%s: the session ended (%s)." % (what, ERRORS[err & 0x3F] if (err & 0x3F) < len(ERRORS) else "error %d" % (err & 0x3F)))
         return r
 
+    def _send(self, asks, sub):
+        """Several questions to the keyboard in one go. -> its answers to them, in order; fewer when one said nothing for a second."""
+        while self.t.read(0):
+            pass
+        many = getattr(self.t, "write_many", None)
+        if not (many(asks) if many else all(self.t.write(a) for a in asks)):
+            raise FlashError("Writing to the keyboard failed (was it unplugged?).")
+        end, got = self.clock() + 1.0, []
+        while len(got) < len(asks) and self.clock() < end:
+            r = self.t.read(0.2)
+            if r == b"":
+                raise FlashError("Reading from the keyboard failed (was it unplugged?).")
+            if r and len(r) >= 32 and r[0] == HID_ID and r[1] == sub:
+                got.append(bytes(r))
+        return got
+
     def fetch(self, n):
+        """The n bytes of the module's last answer: all pieces are asked for in one go, what is missing then one by one."""
         data = b""
+        for r in self._send([(bytes([HID_ID, 2]) + o.to_bytes(2, "little")).ljust(32, b"\0") for o in range(0, n, 27)], 2):
+            if int.from_bytes(r[2:4], "little") == len(data) and r[4]:
+                data += r[5:5 + r[4]]
         while len(data) < n:
             c = self.ask(2, len(data).to_bytes(2, "little"))
             if c[4] == 0:
@@ -202,13 +224,48 @@ class Rom:
         self.wait_open(WAIT_ERASE, "Erasing 0x%X" % addr)
 
     def write(self, addr, data):
-        for o in range(0, len(data), 26):
+        for o in range(0, 0 if self.can_scramble() and self._stage(data) else len(data), 26):
             c = data[o:o + 26]
             if self.ask(8, o.to_bytes(2, "little") + bytes([len(c)]) + c)[2] != 1:
                 raise FlashError("The keyboard refused the data.")
         if self.ask(9, addr.to_bytes(4, "little") + len(data).to_bytes(2, "little"))[2] != 1:
             raise FlashError("The keyboard refused to write at 0x%X." % addr)
         self.wait_open(WAIT_WRITE, "Writing 0x%X" % addr)
+
+    def write_pages(self, addr, data):
+        """Writes the pages of a block that are not blank, faster than write(): the data goes to the keyboard in one go, and the next page while
+        the one before is on its way to the module. -> False if the keyboard did not take the data; the session is still open then. Nothing is
+        checked here."""
+        pages = [p for p in range(0, len(data), PAGE) if data[p:p + PAGE] != b"\xff" * PAGE]
+        for n, p in enumerate(pages):
+            ok = self._stage(data[p:p + PAGE])
+            if n:
+                self.wait_open(WAIT_WRITE, "Writing 0x%X" % (addr + pages[n - 1]))
+            if not ok or self.ask(9, (addr + p).to_bytes(4, "little") + PAGE.to_bytes(2, "little"))[2] != 1:
+                return False
+        if pages:
+            self.wait_open(WAIT_WRITE, "Writing 0x%X" % (addr + pages[-1]))
+        return True
+
+    def can_scramble(self):
+        """Whether the keyboard takes scrambled data (sub 14). Asked once: an older one says nothing for a second."""
+        if self.scrambles is None:
+            try:
+                self.scrambles = self.ask(14, b"\0\0\1\0\0")[2] == 1
+            except NotSupported:
+                self.scrambles = False
+        return self.scrambles
+
+    def _stage(self, page):
+        """The page into the keyboard's buffer, all pieces in one go. Scrambled where the keyboard knows that: some data gets damaged on the USB
+        cable every time (oza.scramble), and a connection that stops here leaves the screen dark."""
+        self.seed = self.seed + 1 & 0xFF
+        if self.can_scramble():
+            sub, asks = 14, [bytes([HID_ID, 14]) + o.to_bytes(2, "little") + bytes([len(page[o:o + 25]), self.seed]) + oza.scramble(page[o:o + 25], self.seed, o)
+                             for o in range(0, len(page), 25)]
+        else:
+            sub, asks = 8, [bytes([HID_ID, 8]) + o.to_bytes(2, "little") + bytes([len(page[o:o + 26])]) + page[o:o + 26] for o in range(0, len(page), 26)]
+        return [r[2] for r in self._send([a.ljust(32, b"\0") for a in asks], sub)] == [1] * len(asks)
 
     def md5(self, addr, n):
         """The module's own MD5 of n bytes of its flash (at most 1 MB)."""
@@ -439,6 +496,7 @@ def _wait_for_module(rom, progress, cancelled, clock, sleep, ended):
         left = max(0, int(ARM_WAIT_S - (clock() - start)))
         progress(0.0, "%s (%d s left)" % (TOP_OFF, left))
         sleep(0.3)
+    rom.ours = by_itself                                  # it started again because our own firmware on it was asked to
 
 
 class _Untouched(FlashError):
@@ -449,14 +507,19 @@ class _CancelledUntouched(Cancelled, _Untouched):
     pass
 
 
-def _write_blocks(rom, image, order, progress, cancelled):
-    """Erases, writes and reads back the blocks of image listed in order (flash unlocked)."""
+def _write_blocks(rom, image, order, progress, cancelled, fast=False):
+    """Erases, writes and reads back the blocks of image listed in order (flash unlocked). fast: write_pages(), and instead of reading back the
+    module's own MD5 of the block; a block that is not right then is written again and read back the plain way, and after three of them all are.
+    Block 0, the header, always is, and before it is written the whole image is compared once more."""
+    chances = 3 if fast else 0
     for n, a in enumerate(order):
+        if fast and a == 0:
+            _compare_all(rom, image, progress)
         if cancelled() and n == 0:
             rom.protect(True)
             raise _CancelledUntouched("Cancelled. Nothing was written.")
         want = bytes(image[a:a + BLOCK])
-        for attempt in (1, 2):
+        for attempt in ((0, 1, 2) if chances and a else (1, 2)):
             try:
                 rom.erase(a)
             except FlashError:
@@ -465,6 +528,11 @@ def _write_blocks(rom, image, order, progress, cancelled):
                     raise _Untouched("Update the keyboard firmware first: this screen firmware is bigger than the keyboard allows. "
                                      "Nothing was written.")
                 raise
+            if attempt == 0:
+                if rom.write_pages(a, want) and rom.md5(a, BLOCK) == _md5(want):
+                    break
+                chances -= 1
+                continue
             for p in range(0, BLOCK, PAGE):
                 page = want[p:p + PAGE]
                 if page != b"\xff" * PAGE:
@@ -476,43 +544,64 @@ def _write_blocks(rom, image, order, progress, cancelled):
         progress(0.25 + 0.72 * (n + 1) / len(order), "Writing the screen firmware (%d of %d)" % (n + 1, len(order)))
 
 
+def _compare_all(rom, image, progress):
+    """Compares everything behind the header with the module's own MD5, the blocks that were left alone too. What differs is read, and written
+    again if it really is not right."""
+    progress(0.97, "Checking everything on the screen module")
+    for a in range(0, len(image), CHUNK):
+        lo, hi = max(a, BLOCK), min(a + CHUNK, len(image))
+        if rom.md5(lo, hi - lo) == _md5(image[lo:hi]):
+            continue
+        wrong = [b for b in range(lo, hi, BLOCK) if rom.read_block(b) != bytes(image[b:b + BLOCK])]
+        try:
+            _write_blocks(rom, image, wrong, lambda f, t: None, lambda: False)
+        except _Untouched:                                # not so any more
+            raise FlashError("The module refused to erase 0x%05X." % wrong[0])
+
+
+def _can_hash(rom):
+    try:
+        rom.md5(0, BLOCK)
+        return True
+    except NotSupported:
+        return False
+
+
+def _quick_look(rom, image, progress, cancelled, backup_dir):
+    """-> (image with the module's radio words, the sentence about them, the blocks that differ), or None: read everything.
+    Only for a module that has just shown it runs our own firmware (rom.ours) and has valid radio words where that keeps them: then nothing of
+    the maker's is there to be saved, and which blocks differ is all that is left to know. The module's MD5 of each tells that."""
+    if not rom.ours or len(image) < FW_BIG or backup_dir and radiowords.backup_with_words(backup_dir) is None:
+        return None                                       # (or no copy of the words on this PC yet: _read_all makes one)
+    words = rom.read(FW_BIG - PAGE)
+    if radiowords.words_from_block(words) is None:
+        return None
+    image, note = radiowords.patch_image(image, b"\xff" * (FW_BIG - PAGE) + words)
+    differ = set()
+    for a in range(0, len(image), BLOCK):
+        if cancelled():
+            raise Cancelled("Cancelled. Nothing was written.")
+        if rom.md5(a, BLOCK) != _md5(image[a:a + BLOCK]):
+            differ.add(a)
+        progress(0.02 + 0.22 * (a + BLOCK) / len(image), "Comparing the firmware on the module")
+    return image, note, differ
+
+
 def _session(rom, image, progress, cancelled, backup_dir, clock, sleep, ended):
     _wait_for_module(rom, progress, cancelled, clock, sleep, ended)
     modified = False
     try:
-        progress(0.02, "Reading the firmware on the module")
-        current = bytearray()
-        size = len(image)
-        for a in range(0, min(size, FW_BIG), BLOCK):
-            if cancelled():
-                raise Cancelled("Cancelled. Nothing was written.")
-            current += rom.read_block(a)
-            progress(0.02 + 0.08 * (a + BLOCK) / min(size, FW_BIG), "Reading the firmware on the module")
-        for a in range(FW_BIG, size, BLOCK):          # a bigger image: the module only says which blocks differ
-            if cancelled():
-                raise Cancelled("Cancelled. Nothing was written.")
-            want = bytes(image[a:a + BLOCK])
-            current += want if rom.md5(a, BLOCK) == _md5(want) else bytes(b ^ 0xFF for b in want)
-        current = bytes(current)
-        source = current
-        if size == FW_END and TAG in current and radiowords.words_from_module(current)[1] == "none":
-            # a small image over our big one: the words are at the end of the big area
-            source = current + b"".join(rom.read_block(a) for a in range(FW_END, FW_BIG, BLOCK))
-        image, radio_note = radiowords.patch_image(image, source, backups=backup_dir)   # the radio words come from the module itself (docs/screen-bluetooth.md 8.10)
-        if current == bytes(image):
+        fast = _can_hash(rom)
+        quick = fast and _quick_look(rom, bytes(image), progress, cancelled, backup_dir)
+        if quick:
+            image, radio_note, differ = quick
+            saved, size = "", len(image)
+        else:
+            image, radio_note, differ, saved = _read_all(rom, image, progress, cancelled, backup_dir, clock)
+            size = len(image)
+        if not differ:
             _leave(rom, ended)
             return "The screen already has this firmware. Nothing was written. " + radio_note
-        saved = ""
-        if TAG not in current and current != b"\xff" * size and backup_dir:
-            # first change away from the maker's firmware: the whole flash is saved before anything is written
-            t0 = clock()
-
-            def part(f):
-                left = (clock() - t0) * (1 - f) / f / 60 if f > 0.05 else None
-                progress(0.1 + 0.135 * f, "Full backup of the screen module: %d%%%s. Leave it connected." %
-                         (100 * f, "" if left is None else ", about %d min left" % (left + 1)))
-            saved = full_backup(rom, backup_dir, part, cancelled)
-            progress(0.24, "Saved the whole screen module to " + saved)
         sr1, sr2 = rom.status()
         if sr2 != 0x02:
             raise FlashError("The module's flash chip answers differently than expected (SR2 0x%02X). Nothing was written." % sr2)
@@ -523,9 +612,11 @@ def _session(rom, image, progress, cancelled, backup_dir, clock, sleep, ended):
             raise FlashError("The flash chip did not unlock. Nothing was written.")
         # blocks above FW_END first: older keyboard firmware refuses them, and then nothing has been touched yet
         order = [a for a in list(range(size - BLOCK, FW_END - 1, -BLOCK)) + list(range(BLOCK, FW_END, BLOCK)) + [0]   # header last
-                 if current[a:a + BLOCK] != bytes(image[a:a + BLOCK])]                 # blocks that are already right are left alone
+                 if a in differ]                                                       # blocks that are already right are left alone
         modified = True
-        _write_blocks(rom, image, order, progress, cancelled)
+        _write_blocks(rom, image, order, progress, cancelled, fast)
+        if fast and order[-1]:                            # otherwise done before the header was written
+            _compare_all(rom, image, progress)
         rom.protect(True)
         progress(0.98, "Starting the screen")
         _leave(rom, ended)
@@ -541,6 +632,45 @@ def _session(rom, image, progress, cancelled, backup_dir, clock, sleep, ended):
     progress(1.0, "Done")
     return "Written and read back identical: %d of %d blocks (the others were already right).%s %s" % (
         len(order), size // BLOCK, (" A full backup of the screen module is saved in " + saved) if saved else "", radio_note)
+
+
+def _read_all(rom, image, progress, cancelled, backup_dir, clock):
+    """Reads the module's firmware, and saves everything on it first if that is the maker's. -> as _quick_look, and the backup's file."""
+    progress(0.02, "Reading the firmware on the module")
+    current = bytearray()
+    size = len(image)
+    for a in range(0, min(size, FW_BIG), BLOCK):
+        if cancelled():
+            raise Cancelled("Cancelled. Nothing was written.")
+        current += rom.read_block(a)
+        progress(0.02 + 0.08 * (a + BLOCK) / min(size, FW_BIG), "Reading the firmware on the module")
+    for a in range(FW_BIG, size, BLOCK):          # a bigger image: the module only says which blocks differ
+        if cancelled():
+            raise Cancelled("Cancelled. Nothing was written.")
+        want = bytes(image[a:a + BLOCK])
+        current += want if rom.md5(a, BLOCK) == _md5(want) else bytes(b ^ 0xFF for b in want)
+    current = bytes(current)
+    source = current
+    if size == FW_END and TAG in current and radiowords.words_from_module(current)[1] == "none":
+        # a small image over our big one: the words are at the end of the big area
+        source = current + b"".join(rom.read_block(a) for a in range(FW_END, FW_BIG, BLOCK))
+    image, radio_note = radiowords.patch_image(image, source, backups=backup_dir)   # the radio words come from the module itself (docs/screen-bluetooth.md 8.10)
+    differ = {a for a in range(0, size, BLOCK) if current[a:a + BLOCK] != bytes(image[a:a + BLOCK])}
+    saved = ""
+    if differ and TAG not in current and current != b"\xff" * size and backup_dir:
+        # first change away from the maker's firmware: the whole flash is saved before anything is written
+        t0 = clock()
+
+        def part(f):
+            left = (clock() - t0) * (1 - f) / f / 60 if f > 0.05 else None
+            progress(0.1 + 0.135 * f, "Full backup of the screen module: %d%%%s. Leave it connected." %
+                     (100 * f, "" if left is None else ", about %d min left" % (left + 1)))
+        saved = full_backup(rom, backup_dir, part, cancelled)
+        progress(0.24, "Saved the whole screen module to " + saved)
+    elif differ and backup_dir and radiowords.words_from_module(source)[1] == "own" and radiowords.backup_with_words(backup_dir) is None:
+        # a power cut while the block of the radio words is written would lose them for good: keep a copy on this PC
+        save_backup(bytes(source[:FW_BIG]), backup_dir)
+    return image, radio_note, differ, saved
 
 
 # ---------------------------------------------------------------- back to the maker's firmware

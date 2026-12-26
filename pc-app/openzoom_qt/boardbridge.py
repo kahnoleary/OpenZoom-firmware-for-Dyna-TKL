@@ -122,6 +122,8 @@ class Board(QAbstractListModel):
 
     def _look(self):
         kbd = self.kbd
+        if self._layer >= max(1, kbd.layerCount):
+            self.layer = 0                               # a keyboard with fewer layers than the one before
         shape = (tuple(sorted(k for k, v in kbd.opts.items() if v)), bool(kbd.enc), bool(kbd.keymap))
         now = (shape, self._layer, tuple(self._ahead.items()), str(kbd.keymap), str(kbd.enc), kbd.first is None)
         if now != self._seen_map:
@@ -178,7 +180,7 @@ class Board(QAbstractListModel):
             off = max(0, abs(y) - (r[4] + a[4]) / 2 + 0.1) if dx else max(0, abs(x) - (r[3] + a[3]) / 2 + 0.1)
             if r[0] == a[0] or along < 0.4 or (dx and off > 0.4):
                 continue
-            s = along + off * 2 + (abs(x) * 0.1 if dy else 0)
+            s = along + off * (100 if dx else 2) + (abs(x) * 0.1 if dy else 0)      # to the side: the same row first
             if s < far:
                 best, far = r[0], s
         return best
@@ -493,13 +495,25 @@ class Board(QAbstractListModel):
         return job(V.keycode_name(code)) or "Nothing"
 
 
+def lamps(name):
+    """The lamps that are lit, for KeyLight.qml: x.y.w.h.strength (of 10000).rrggbb, joined by "-"; GRID points to a key."""
+    from PIL import Image
+    w, h = int(boardshape.SIZE[0] * GRID), int(boardshape.SIZE[1] * GRID)
+    out = Image.new("RGBA", (w, h))
+    for k in name.split("-"):
+        x, y, kw, kh, on, c = k.split(".")
+        x, y, on, c = int(x), int(y), int(on) / 10000, bytes.fromhex(c)
+        out.paste((*(round(v * on) for v in c), round(255 * on)), (x, y, x + int(kw), y + int(kh)))
+    return QImage(out.tobytes(), w, h, w * 4, QImage.Format.Format_RGBA8888_Premultiplied).copy()
+
+
 class KeyLightProvider(QQuickImageProvider):
     def __init__(self, board):
         super().__init__(QQuickImageProvider.ImageType.Image)
         self._b = board
 
     def requestImage(self, name, size, wanted):
-        img = self._b.picture(name.startswith("keys"))
+        img = lamps(name[6:]) if name.startswith("lamps/") else self._b.picture(name.startswith("keys"))
         size.setWidth(img.width())
         size.setHeight(img.height())
         return img

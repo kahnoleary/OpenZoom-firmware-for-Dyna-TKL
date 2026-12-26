@@ -44,8 +44,21 @@ static void event(USBDriver *usbp, usbevent_t e) {
     }
 }
 
+// "Start anew" from the PC over the control pipe, as a raw HID report. For the day the raw HID pipe itself is stuck: when a report is damaged on the
+// cable three times in a row, Windows sends nothing more on it until the keyboard is plugged in again (docs/screen-transfer-speed.md).
+static uint8_t           order[32];
+static volatile uint32_t restart_at; // 0 = no
+static void              ordered(USBDriver *usbp) {
+    (void)usbp;
+    if (!memcmp(order, "ZDrestart", 9)) restart_at = (timer_read32() + 30) | 1; // the PC gets its answer first
+}
+
 static bool request(USBDriver *usbp) {
     const uint8_t *q = usbp->setup;
+    if (q[0] == 0x21 && q[1] == 9 && q[4] == RAW_INTERFACE && q[6] == sizeof order && !q[7]) { // "set report"
+        usbSetupTransfer(usbp, order, sizeof order, ordered);
+        return true;
+    }
     // Windows asks the device (0xC0) or the interface (0xC1) for "extended compat ID", index 4
     if (shown && (q[0] & 0xFE) == 0xC0 && q[1] == ZD_XPAD_VENDOR && q[4] == 4) {
         zd_xpad_os_id(os_id, TOTAL_INTERFACES);
@@ -95,6 +108,7 @@ void zd_xpad_refresh(void) {
 }
 
 void zd_xpad_task(const zd_pad_t *pad) {
+    if (restart_at && (int32_t)(timer_read32() - restart_at) >= 0) soft_reset_keyboard();
     if (again_at && (int32_t)(timer_read32() - again_at) >= 0) {
         again_at = 0;
         if (zd_steer_wanted() != shown && USB_DRIVER.state == USB_ACTIVE) restart_usb_driver(&USB_DRIVER);

@@ -2,9 +2,43 @@
 // PC test of the screen keys (hold back = home, Fn + knob press and hold): gcc -Wall -Wextra -o test_nav test_nav.c && ./test_nav
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "../../firmware/qmk/keyboards/meletrix/zoom_dyna/zd_nav.h"
 
+static int     room; // how many clicks the line takes now
+static uint8_t got[64], gots;
+static bool    line(uint8_t d) {
+    if (!room) return false;
+    room--;
+    got[gots++] = d;
+    return true;
+}
+
+static void waiting(uint32_t t) {
+    zd_nav_wait_t w = {0};
+    gots = 0, room = 99;
+    zd_nav_put(&w, 1, t), zd_nav_pump(&w, t, line);
+    assert(gots == 1 && !w.n); // room: at once
+    room = 0;
+    for (uint8_t d = 1; d <= 5; d++) zd_nav_put(&w, d, t + 10 * d), zd_nav_pump(&w, t + 10 * d, line);
+    zd_nav_pump(&w, t + 10 + ZD_NAV_WAIT_MS - 1, line);
+    assert(gots == 1 && w.n == 5); // full: all wait
+    room = 2, zd_nav_pump(&w, t + 509, line);
+    assert(gots == 3 && w.n == 3); // the first two go, the time starts again
+    zd_nav_put(&w, 2, t + 600), zd_nav_pump(&w, t + 1000, line);
+    room = 99, zd_nav_pump(&w, t + 1001, line);
+    const uint8_t want[] = {1, 1, 2, 3, 4, 5, 2};
+    assert(gots == 7 && !w.n && !memcmp(got, want, 7)); // in order, each once
+    room = 0;
+    for (int i = 0; i < 20; i++) zd_nav_put(&w, 1, t), zd_nav_pump(&w, t, line);
+    assert(w.n == ZD_NAV_WAIT); // more than fits: the last ones are lost, nothing else
+    zd_nav_pump(&w, t + ZD_NAV_WAIT_MS, line);
+    room = 99, zd_nav_pump(&w, t + ZD_NAV_WAIT_MS + 1, line);
+    assert(!w.n && gots == 7); // too late: none
+}
+
 int main(void) {
+    waiting(0xFFFFFF80u), waiting(4000);
     for (uint32_t t0 = 0xFFFFFF00u, k = 0; k < 2; k++, t0 = 5000) { // also while the clock runs over
         zd_nav_t n = {0};
         assert(!zd_nav_task(&n, t0));

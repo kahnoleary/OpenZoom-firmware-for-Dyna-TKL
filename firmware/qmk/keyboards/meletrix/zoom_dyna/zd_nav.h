@@ -67,3 +67,31 @@ static inline uint8_t zd_nav_task(zd_nav_t *n, uint32_t now) {
     }
     return 0;
 }
+
+// What waits for room on the line to the screen: while a theme or a firmware goes over, the line is often full, and a click was lost there.
+// Sent in order as soon as there is room; after half a second without any, all of it is dropped (a late click would surprise).
+#define ZD_NAV_WAIT 8
+#define ZD_NAV_WAIT_MS 500
+
+typedef struct {
+    uint8_t  what[ZD_NAV_WAIT], n;
+    uint32_t since; // since when the first one waits
+} zd_nav_wait_t;
+
+static inline void zd_nav_put(zd_nav_wait_t *w, uint8_t direction, uint32_t now) {
+    if (!w->n) w->since = now;
+    if (w->n < ZD_NAV_WAIT) w->what[w->n++] = direction;
+}
+
+// Every loop, and right after a click: `send` returns false while there is no room.
+static inline void zd_nav_pump(zd_nav_wait_t *w, uint32_t now, bool (*send)(uint8_t direction)) {
+    uint8_t sent = 0;
+    while (sent < w->n && send(w->what[sent])) sent++;
+    if (sent) {
+        w->n -= sent;
+        for (uint8_t i = 0; i < w->n; i++) w->what[i] = w->what[i + sent];
+        w->since = now;
+    } else if (w->n && now - w->since >= ZD_NAV_WAIT_MS) {
+        w->n = 0;
+    }
+}

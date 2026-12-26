@@ -22,6 +22,6 @@ C.Popup {
         Tx { width: parent.width; text: q.text; color: Ui.dim; wrapMode: Text.WordWrap; lineHeight: 1.15 }
         Item { width: 1; height: 6 }
         Row { anchors.right: parent.right; spacing: 10
-            Btn { text: q.no; focus: true; onClicked: q.close() }
-            Btn { text: q.yes; kind: q.bad ? "" : "main"; bad: q.bad; onClicked: { q.accepted(); q.close() } } } }
+            Btn { objectName: "askNo"; text: q.no; focus: true; onClicked: q.close() }
+            Btn { objectName: "askYes"; text: q.yes; kind: q.bad ? "" : "main"; bad: q.bad; onClicked: { q.accepted(); q.close() } } } }
 }

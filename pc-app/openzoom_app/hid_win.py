@@ -4,7 +4,8 @@ hidapi was tried first, but no wheel exists for this Python, so ctypes is used (
 """
 import ctypes as C
 import ctypes.wintypes as W
-from .via import TransportError, REPORT
+import time
+from .via import TransportError, REPORT, foreign
 
 VID, PID = 0x5542, 0xC987  # stock ID, still used by the firmware today
 IDS = ((0x5542, 0xC987), (0x1209, 0xCA75), (0xFEED, 0x4846))  # also accepts the pid.codes ID (1209:CA75) the project has requested, and our Hall Effect board (zoom_dyna_he)
@@ -89,6 +90,7 @@ class _OVERLAPPED(C.Structure):
 _FILE_FLAG_OVERLAPPED = 0x40000000
 _ERROR_IO_PENDING = 997
 _WAIT_OBJECT_0 = 0
+_ERROR_GEN_FAILURE = 31
 
 
 class _Read:
@@ -121,11 +123,41 @@ class _Read:
         return b""
 
 
+class _Write:
+    """One overlapped WriteFile (Transport.write_many)."""
+
+    def __init__(self):
+        self.ev = k32.CreateEventW(None, True, False, None)
+        self.buf, self.ov, self.n = C.create_string_buffer(REPORT + 1), _OVERLAPPED(), W.DWORD()
+
+    def start(self, handle, data):
+        self.buf.raw = b"\x00" + bytes(data[:REPORT]).ljust(REPORT, b"\0")
+        self.ov = _OVERLAPPED()
+        self.ov.hEvent = self.ev
+        k32.ResetEvent(W.HANDLE(self.ev))
+        return bool(k32.WriteFile(W.HANDLE(handle), self.buf, REPORT + 1, None, C.byref(self.ov))) or C.get_last_error() == _ERROR_IO_PENDING
+
+    def done(self, handle, timeout_s):
+        """Waits for it; one that takes too long is cancelled. Windows is done with the buffer when this returns."""
+        h = W.HANDLE(handle)
+        if k32.WaitForSingleObject(W.HANDLE(self.ev), int(timeout_s * 1000)) != _WAIT_OBJECT_0:
+            k32.CancelIoEx(h, C.byref(self.ov))
+        good = bool(k32.GetOverlappedResult(h, C.byref(self.ov), C.byref(self.n), True))
+        self.stuck = not good and C.get_last_error() == _ERROR_GEN_FAILURE
+        return good and self.n.value == REPORT + 1
+
+
 class Transport:
+    _mh, _mw = None, ()                                   # write_many: its own handle and its writes, made when first needed
+    stuck = False                                         # a write failed on the cable: Windows sends nothing more to the keyboard until it starts anew
+
     def __init__(self, path, timeout=1.0):
-        self.timeout = timeout
+        self.timeout, self._path = timeout, path
         self._xlock = __import__("threading").RLock()     # one request and its answer at a time, whichever thread asks
         self.ev = None
+        self._open_handles(path)
+
+    def _open_handles(self, path):
         self.rh = k32.CreateFileW(path, 0x80000000, 3, None, 3, _FILE_FLAG_OVERLAPPED, None)
         if self.rh in (None, W.HANDLE(-1).value):
             self.rh = None
@@ -136,10 +168,42 @@ class Transport:
             raise TransportError("Cannot open the keyboard (another program may be using it).")
 
     def close(self):
-        for h in (getattr(self, "rh", None), getattr(self, "wh", None), getattr(self, "ev", None)):
+        for h in (getattr(self, "rh", None), getattr(self, "wh", None), getattr(self, "ev", None), self._mh, *(w.ev for w in self._mw)):
             if h:
                 k32.CloseHandle(W.HANDLE(h))
-        self.rh = self.wh = self.ev = None
+        self.rh = self.wh = self.ev = self._mh = None
+        self._mw = ()
+
+    def revive(self) -> bool:
+        """Has the keyboard start anew over the control channel, which still works when it is stuck, and opens it again. -> False: that did not
+        help (a firmware from before v1.1.0, or the cable is out)."""
+        out = C.create_string_buffer(b"\0ZDrestart".ljust(REPORT + 1, b"\0"), REPORT + 1)
+        h = _open(self._path, 0xC0000000)
+        done = h is not None and hidd.HidD_SetOutputReport(W.HANDLE(h), out, REPORT + 1)
+        if h is not None:
+            k32.CloseHandle(W.HANDLE(h))
+        if not done:
+            return False
+        self.close()
+        end = time.monotonic() + 6                        # it goes away about 2 s after the order and is back 1.3 s later: opened before that, the
+        while find_raw_path() and time.monotonic() < end:  # connection would be dead a moment later
+            time.sleep(0.05)
+        time.sleep(0.5)
+        for _ in range(30):
+            path = find_raw_path()
+            try:
+                if path:
+                    self._open_handles(path)
+                    self._path, self.stuck = path, False
+                    return True
+            except TransportError:
+                pass
+            time.sleep(0.3)
+        return False
+
+    def _written(self, good) -> bool:
+        self.stuck = not good and C.get_last_error() == _ERROR_GEN_FAILURE
+        return bool(good)
 
     def __enter__(self):
         return self
@@ -161,7 +225,32 @@ class Transport:
             return False
         out = b"\x00" + bytes(data[:REPORT]).ljust(REPORT, b"\0")
         n = W.DWORD()
-        return bool(k32.WriteFile(W.HANDLE(self.wh), out, len(out), C.byref(n), None))
+        return self._written(k32.WriteFile(W.HANDLE(self.wh), out, len(out), C.byref(n), None))
+
+    def write_many(self, reports) -> bool:
+        """Send several reports in order. All are handed to Windows at once, so that the USB hardware sends one at every turn it has for the
+        keyboard: write() waits for each one first and misses turns in between."""
+        reports = list(reports)
+        if self.wh is None:
+            return False
+        if self._mh is None and len(reports) > 1:
+            self._mh = k32.CreateFileW(self._path, 0x40000000, 3, None, 3, _FILE_FLAG_OVERLAPPED, None)
+            if self._mh == W.HANDLE(-1).value:
+                self._mh = None
+        if self._mh is None:
+            return all(self.write(r) for r in reports)
+        while len(self._mw) < len(reports):
+            self._mw = (*self._mw, _Write())
+        ok, started = True, []
+        for w, r in zip(self._mw, reports):
+            ok = w.start(self._mh, r)
+            if not ok:
+                break
+            started.append(w)
+        for w in started:
+            ok = w.done(self._mh, 1.0 if ok else 0) and ok           # after a failure the others are only cancelled
+            self.stuck = self.stuck or w.stuck
+        return ok
 
     def read(self, timeout_s: float):
         """Next report from the keyboard, None after timeout_s, b"" if the read failed (unplugged)."""
@@ -183,12 +272,19 @@ class Transport:
         rd = _Read(self)  # queued before the write, so the answer cannot be missed
         out = b"\x00" + data
         n = W.DWORD()
-        if not k32.WriteFile(W.HANDLE(self.wh), out, len(out), C.byref(n), None):
+        if not self._written(k32.WriteFile(W.HANDLE(self.wh), out, len(out), C.byref(n), None)):
             rd.result(0)
+            if self.stuck and self.revive():
+                raise TransportError("The connection to the keyboard got stuck and was started again. Please try once more.")
             raise TransportError("Write to the keyboard failed (was it unplugged?).")
-        d = rd.result(self.timeout)
-        if d is None:
-            raise TransportError("The keyboard did not answer.")
-        if not d:
-            raise TransportError("Read from the keyboard failed (was it unplugged?).")
-        return d[1:] if len(d) == REPORT + 1 else d
+        end = time.monotonic() + self.timeout
+        while True:
+            d = rd.result(max(0, end - time.monotonic()))
+            if d is None:
+                raise TransportError("The keyboard did not answer.")
+            if not d:
+                raise TransportError("Read from the keyboard failed (was it unplugged?).")
+            d = d[1:] if len(d) == REPORT + 1 else d
+            if not foreign(data, d):
+                return d
+            rd = _Read(self)                              # Windows keeps what arrives in between

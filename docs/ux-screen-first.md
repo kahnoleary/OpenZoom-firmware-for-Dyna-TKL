@@ -19,11 +19,13 @@ All, with the longest texts, lowest and highest values and missing data: [screen
 | Screen | 320 x 172 pixels, 16-bit colour, LCD with a backlight, top right, in the place of two keys, beside the knob | [code], owner's photos |
 | Size | lit area 35 x 20 mm, without the black border; one pixel 0.109 mm across, 0.116 mm down (square pixels would give 35 x 18.8 mm, so about 1 mm is measuring error). The display chip (JD9853) is a strong guess | measured by the owner with a ruler |
 | Corners | unknown. Panels of this size exist with round corners | everything stays 16 pixels (1.8 mm) from the edge |
-| Control | no touch. Ctrl + knob, and Fn keys. The knob alone is volume | [code] |
+| Control | no touch. Fn + knob (turn = move, press = select, hold = back, hold on = home), and Fn keys. The knob alone is volume. When this was written it was Ctrl + knob; changed on 2026-12-24 | [code] |
 | Most important first | time, link, battery; then Caps Lock and layer; then what the PC sends | [assumed] from today's home screen |
 | Brand | the app's new design: Barlow, soft lamp green, diamonds | [ux-keyboard-first.md](ux-keyboard-first.md) |
 
 ## What is there today [code]
+
+*This part tells how it was when the proposal was written. Since 2026-12-24 there is a page menu, and Fn + knob works the whole screen: see [ux-screen-menus.md](ux-screen-menus.md).*
 
 **No graphics library.** All drawing is our own (`firmware/screen/app/theme.h`, `screen.c`). It stays.
 
@@ -38,15 +40,15 @@ All, with the longest texts, lowest and highest values and missing data: [screen
 | Upload | a progress bar, for a picture or a theme |
 | Off | the light fades for 0.24 s, at the start and on waking too |
 
-There is **no menu**: Ctrl + knob goes straight from page to page, without names. There is no picture for adjusting, pairing, a lost link or an error.
+There was **no menu**: Ctrl + knob (today Fn + knob) went straight from page to page, without names. There was no picture for adjusting, pairing, a lost link or an error.
 
 **Inputs**
 
 | Input | Does |
 |---|---|
-| Ctrl + knob, Fn+PgUp / PgDn | page before / after |
-| Fn+Enter, Fn + knob press | read the notifications |
-| Fn+Esc, Fn+Backspace | back |
+| Fn + knob turned (then: Ctrl + knob), Fn+PgUp / PgDn | today: opens the page menu and moves in it (then: page before / after) |
+| Fn+Enter, Fn + knob press | today: select; on the notifications page: read them |
+| Fn+Esc, Fn+Backspace, Fn + knob held | back; held on: home |
 | Fn+F3 / F4 | screen darker / brighter by 5 %; repeats while held |
 | Fn+F5, F6, Home | stopwatch, Pomodoro, reset |
 | Fn+Del | screen on / off |
@@ -97,11 +99,11 @@ Themes keep their present 20 steps a second.
 | Steps | What |
 |---|---|
 | **Home** | the time, the link, the battery. Caps Lock or another layer stands in the link's place while it is on |
-| **One** | brightness (Fn+F3 / F4). Timer (Fn+F5, F6). The page list (Ctrl + knob) |
+| **One** | brightness (Fn+F3 / F4). Timer (Fn+F5, F6). The page list (Ctrl + knob then, Fn + knob since 2026-12-24) |
 | **Two** | any page: turn, stop. Notifications: turn, then Fn+Enter |
 | **In the app only** | which pages exist, themes, colours, city, key lights, sleep times, Bluetooth hosts, updates |
 
-**The page list** is the only menu, and it adds no function: it gives the names to what Ctrl + knob does already. Turn: the names step at once, as fast as you
+**The page list** is the only menu, and it adds no function: it gives the names to what Ctrl + knob did already (Fn + knob since 2026-12-24). Turn: the names step at once, as fast as you
 turn. Stop for 0.4 s, or press Fn+Enter: the page opens. Fn+Esc: back to where you were. Only the page you want gets drawn, not each one you pass.
 Clockwise goes down the list; today it goes to the page before.
 
@@ -215,7 +217,7 @@ Nothing of this is drawn as if it were there.
 1. **How large is the lit area, and are its corners round?** *Answered: 35 x 20 mm; the corners are still unknown.*
 2. **May the keyboard tell the screen whether the link is connected, connecting or pairing?** That uses two of the unused bits in a message it sends anyway; old firmware on either side is not disturbed.
    *Recommended: yes.* Without it those pictures cannot be made.
-3. **May Ctrl + knob show names first and open the page when you stop?** It costs 0.4 s for a single step and saves drawing every page in between. *Recommended: yes.*
+3. **May Ctrl + knob show names first and open the page when you stop?** It costs 0.4 s for a single step and saves drawing every page in between. *Recommended: yes.* *Settled on 2026-12-24 in another way: Fn + knob opens the page menu, a press opens the page.*
 
 ## Not known until it runs on the keyboard
 

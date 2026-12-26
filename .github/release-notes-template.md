@@ -19,7 +19,7 @@ Download **OpenZoom-TKL-Dyna-@TAG@-windows-flasher.zip**, unzip it, double-click
 `_internal` and `licenses` folders with the exe. @SIGNING@ Update the firmware and the app together.
 
 ### Screen firmware
-**openzoom_screen_@TAG@.bin** is the firmware of the screen module (FR8008HP). Easiest: PC app, Screen Theme page, **Update screen firmware...**
+**openzoom_screen_@TAG@.bin** is the firmware of the screen module (FR8008HP). Easiest: PC app, a click on the keyboard's name at the top right, **Updates > Screen**
 (needs the keyboard firmware of this release). See [docs/screen-update.md](https://github.com/kikitheman/OpenZoom-firmware-for-Dyna-TKL/blob/@TAG@/docs/screen-update.md).
 
 ### What is new

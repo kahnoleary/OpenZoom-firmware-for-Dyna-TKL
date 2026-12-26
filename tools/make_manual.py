@@ -10,7 +10,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-VERSION = "v1.0.0-rc.7"
+VERSION = "v1.1.0"
 TAN = colors.HexColor("#EBD596")
 GRID = colors.black
 OK = "Tested (basic use)"

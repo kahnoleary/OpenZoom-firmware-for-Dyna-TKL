@@ -19,6 +19,11 @@ static void          rxq_dispatch(void);
 #define RX_DROP_HALF() (drops++)
 static void on_byte(unsigned char b);
 #define RX_BYTE(b) on_byte(b)
+static unsigned char wide[256];
+#define RXQ_BIG wide
+#define RXQ_BIG_SIZE 256u
+#define RX_LOCK() ((void)0)
+#define RX_UNLOCK() ((void)0)
 #include "../rx_ring.h"
 
 static void on_byte(unsigned char b) {
@@ -120,5 +125,35 @@ int main(void) {
     }
     check(found, "a waiting page key is seen");
     check(!other, "half ones, other frames and wrong checksums are not");
+
+    // The larger place during an upload: what waits goes along, both ways, with the mark of a pause; back only when it fits.
+    rxq_fill();
+    rxq_dispatch();
+    hw_n = hw_i = got_n = drops = 0;
+    rxq_lost  = 0;
+    px_active = 1;
+    arrive("12");
+    rxq_fill();
+    now += 60;
+    arrive("345");
+    rxq_fill();
+    int moved = rxq_move(1);
+    for (unsigned i = 0; i < 200; i++) hw[hw_n++] = (unsigned char)(i & 0x7F);
+    rxq_fill();
+    int stays = !rxq_move(0) && rxq_large;
+    px_active = 0;
+    rxq_dispatch();
+    int right = got_n == 205 && memcmp(got, "12345", 5) == 0;
+    for (unsigned i = 0; i < 200 && right; i++) right = got[5 + i] == (i & 0x7F);
+    check(moved && stays && right && !rxq_lost && drops == 1, "the ring moves to its larger place and keeps what waits");
+    px_active = 1;
+    arrive("xyz");
+    rxq_fill();
+    moved = rxq_move(0) && !rxq_large;
+    arrive("w");
+    rxq_fill();
+    px_active = 0;
+    rxq_dispatch();
+    check(moved && got_n == 209 && memcmp(got + 205, "xyzw", 4) == 0, "and back, once it fits");
     return fails ? 1 : 0;
 }

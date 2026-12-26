@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import ".." as Now
 
 // The keyboard: 356.5 x 139 mm in silver or gunmetal, every key, the screen, the knob and the three lamps where they really are.
 // It is the way to choose a key (click, or arrow keys) and it shows what the keyboard does now. `u` = the width of one key.
@@ -27,7 +28,7 @@ Item {
     property var many: ({})                     // the chosen ones: number -> true
     signal chosen(var ids, bool add)
     readonly property bool lit: awake && (light.effect || 0) > 0
-    readonly property bool moving: lit && [2, 3, 4, 5, 6, 7, 9, 10, 11, 12].indexOf(light.effect) >= 0
+    readonly property bool moving: lit && light.val > 0 && [2, 3, 4, 5, 6, 7, 9, 10, 11, 12].indexOf(light.effect) >= 0
     property real clock: 0
     readonly property var at: { rev; return sel >= 0 ? board.at(sel) : ({}) }
     property int rev: 0
@@ -47,10 +48,17 @@ Item {
     // the clock of the lights: 30 pictures a second are enough for slow colours, and it stops when nobody looks
     property var hits: []                       // the made-up presses of "Reactive"
     property real loud: 0.6
-    Timer { running: b.moving && b.lively && b.glow > 0; interval: 33; repeat: true; onTriggered: { b.clock += 33; if (b.light.effect === 7) b.press(); else if (b.light.effect >= 10 && b.light.effect <= 11) b.listen() } }
+    // The small screen has a beat of its own, 20 a second: together 50 drawings of the window. Under a blurred pane every one counts twice, so there both
+    // go in one beat: never more than 60.
+    readonly property bool ticks: moving && lively && glow > 0
+    readonly property bool onebeat: ticks && Now.Theme.panes > 0
+    property int shown: 0; Component.onCompleted: shown = themeModel.revision       // not a binding: it would follow every picture
+    onOnebeatChanged: shown = themeModel.revision
+    Connections { target: themeModel; function onFrameChanged() { if (!b.onebeat) b.shown = themeModel.revision } }
+    Timer { running: b.ticks; interval: b.onebeat ? 36 : 33; repeat: true; onTriggered: { b.clock += interval; if (b.onebeat) b.shown = themeModel.revision; if (b.light.effect === 7) b.press(); else if (b.light.effect >= 10 && b.light.effect <= 11) b.listen() } }
     function press() { if (hits.length && clock - hits[hits.length - 1].at < 240) return; var all = board.lamps; if (all.length) hits = hits.slice(-11).concat([{led: all[Math.floor(Math.random() * all.length)].led, at: clock}]) }
     function listen() { var real_ = board.loudness(), beat = clock % 500 / 500        // no sound to follow: 120 beats a minute
-        var to = real_ >= 0 ? real_ : 0.25 + 0.7 * Math.pow(1 - beat, 2) * (Math.floor(clock / 500) % 4 === 3 ? 0.6 : 1); loud += (to - loud) * (to > loud ? 0.6 : 0.3) }
+        var to = real_ >= 0 ? real_ : 0.25 + 0.7 * Math.pow(1 - beat, 2) * (Math.floor(clock / 500) % 4 === 3 ? 0.6 : 1); loud = Math.abs(to - loud) < 0.002 ? to : loud + (to - loud) * (to > loud ? 0.6 : 0.3) }
 
     RectangularShadow { anchors.fill: parent; anchors.margins: 14; radius: 20; blur: 60; spread: 2; offset: Qt.vector2d(0, 26); color: Ui.light ? "#4d101416" : "#b0000000" }
     RectangularShadow { anchors.fill: parent; radius: b.u * 0.2; blur: 8; offset: Qt.vector2d(0, 3); color: Ui.light ? "#40101416" : "#80000000" }
@@ -119,7 +127,7 @@ Item {
 
         // the screen, two keys wide
         Rectangle { visible: board.screenFitted; x: 15.25 * b.u + 1; y: 1; width: b.u * 2 - 2; height: b.u - 2; radius: 6; color: "#08090a"; border.width: 1; border.color: Ui.light ? "#8f9696" : "#000000"
-            Image { anchors.fill: parent; anchors.margins: 3; source: "image://themepreview/frame?" + themeModel.revision; fillMode: Image.PreserveAspectFit; cache: false; mipmap: true; asynchronous: true; retainWhileLoading: true
+            Image { anchors.fill: parent; anchors.margins: 3; source: "image://themepreview/frame?" + b.shown; fillMode: Image.PreserveAspectFit; cache: false; mipmap: true; asynchronous: !b.onebeat; retainWhileLoading: true
                 opacity: b.awake ? 1 : 0; Behavior on opacity { SequentialAnimation { PauseAnimation { duration: b.awake ? Ui.d(160) : 0 } NumberAnimation { duration: b.awake ? Ui.d(320) : Ui.quickOut } } } } }
         // the knob, one key wide: its left and right part stand for turning it
         Item { id: knob; visible: board.knobFitted; x: 17.25 * b.u; width: b.u; height: b.u

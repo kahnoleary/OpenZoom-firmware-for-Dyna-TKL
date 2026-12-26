@@ -58,9 +58,9 @@ def raw(presses, slow=0, doubles=0, recent=0, flt=0):
 
 def test_health_verdicts():
     s = lambda *a: H.key([(0, 0)], {(0, 0): raw(*a)})["state"]
-    assert [s(0), s(5000, 10, 0, 5), s(5000, 900, 0, 120), s(20, 9, 0, 120), s(5000, 0, 1), s(5000, 0, 2), s(5000, 0, 2, 0, 9)] == [H.UNUSED, H.GOOD, H.WATCH, H.GOOD, H.WATCH, H.WORN, H.WORN]
+    assert [s(0), s(5000, 10, 0, 5), s(5000, 900, 0, 120), s(20, 9, 0, 120), s(5000, 0, 2, 0, 9), s(1000, 0, 3), s(400, 0, 5)] == [H.UNUSED, H.GOOD, H.WATCH, H.GOOD, H.GOOD, H.WATCH, H.WORN]
     two = H.key([(1, 13), (3, 12)], {(1, 13): raw(10), (3, 12): raw(5, 0, 2, 0, 9)})       # Backspace has two places
-    assert two["presses"] == 15 and two["state"] == H.WORN
+    assert two["presses"] == 15 and two["state"] == H.GOOD
     assert "12 345 presses" in H.describe("A", H.key([(0, 0)], {(0, 0): raw(12345)})) and "never" in H.describe("A", H.key([(9, 9)], {}))
     assert "9 ms" in H.describe("A", two)
 

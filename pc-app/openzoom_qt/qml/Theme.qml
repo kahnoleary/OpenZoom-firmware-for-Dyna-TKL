@@ -7,8 +7,9 @@ QtObject {
     readonly property bool light: backend ? backend.light : false
     // the Glass style: the same names, see-through, over the picture of backdrop.py
     readonly property bool glass: backend ? backend.glass : false
-    property Item scene: null           // what a floating part blurs (set by Main.qml)
-    signal frame()                      // before every picture the window draws (sent by Main.qml)
+    property Item scene: null           // what a floating part blurs (set by bench/Bench.qml)
+    property int panes: 0               // blurred panes that can be seen: with one, Qt draws the window twice for every change (GlassPane.qml)
+    signal frame()                      // before every picture the window draws (sent by bench/Bench.qml)
     property real under: 0              // room at the end of a page for the save bar that floats over it
     function a(c, part) { return Qt.rgba(c.r, c.g, c.b, part) }
     readonly property int r: glass ? 11 : 6             // corners of buttons and fields
