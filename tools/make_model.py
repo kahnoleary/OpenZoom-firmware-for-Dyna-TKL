@@ -439,7 +439,8 @@ def write(corners, faces, convex, painted, pic):
     return HEAD.pack(b"OZM1", at[3] + len(e), len(corners), len(faces), (1 if convex else 0) | (2 if painted else 0) | (4 if own else 0), 5, radius, *at[:3], at[3] if own else 0) + a + b + c + e
 
 
-def convert(path, look="brass", paint=None, faces=MAX_FACES, crease=50.0, radius=RADIUS, say=lambda s: None):
+def convert(path, look="brass", paint=None, faces=MAX_FACES, crease=50.0, radius=RADIUS, say=lambda s: None, pivot=None, scale=None):
+    """pivot: the point of the file the model turns about, instead of its middle; scale: units for 1 in the file, instead of the size that gives `radius`."""
     ext = os.path.splitext(path)[1].lower()
     if ext not in (".obj", ".glb"):
         raise ModelError("only .obj and .glb files can be read")
@@ -451,11 +452,13 @@ def convert(path, look="brass", paint=None, faces=MAX_FACES, crease=50.0, radius
     if paint and any(uv is None for t in tri for _, uv, _ in t):
         raise ModelError("the model has no texture coordinates to lay a picture on")
     lo, hi = ([f(q[i] for t in tri for q, _, _ in t) for i in range(3)] for f in (min, max))
-    mid = mul(add(lo, hi), .5)
+    mid = pivot or mul(add(lo, hi), .5)
     far = max(math.sqrt(dot(sub(q, mid), sub(q, mid))) for t in tri for q, _, _ in t)
     if far <= 0:
         raise ModelError("the model has no size")
-    k = radius / far
+    k = scale or radius / far
+    if far * k > 79.5:
+        raise ModelError("the model reaches %.0f units from the point it turns about, 79 at most" % (far * k))
     full = list(normals([[(mul(sub(q, mid), k), uv, n) for q, uv, n in t] for t in tri], math.cos(math.radians(crease))))
     result = build(full, paint) if len(full) <= 4 * MAX_FACES else None
     if not result or len(result[1]) > faces or len(result[0]) > MAX_CORNERS:

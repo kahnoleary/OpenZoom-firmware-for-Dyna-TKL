@@ -23,6 +23,9 @@
 #ifndef R3_ONCE // runs once a picture: may stay in the flash
 #define R3_ONCE R3_FAST
 #endif
+#ifndef R3_SORT // sorts the faces, once a picture, in loops
+#define R3_SORT R3_FAST
+#endif
 #ifndef R3_CUT // draws a line of which something is cut off, when r3_walk does the others: rare, may stay in the flash
 #define R3_CUT R3_FAST
 #endif
@@ -338,7 +341,7 @@ R3_CUT static __attribute__((unused)) void r3_sift(struct r3_sift *q) { // r3_si
 #endif
 
 // Each face gets its rank, the farthest 0, and is filed under the line where it begins.
-R3_FAST static __attribute__((noinline)) void r3_rank(const r3_word *todo, uint8_t *count, uint32_t n) {
+R3_SORT static __attribute__((noinline)) void r3_rank(const r3_word *todo, uint8_t *count, uint32_t n) {
     for (uint32_t k = 0, sum = 0; sum < n; k++) {
         while (!(k & 3u) && !*(const r3_word *)(const void *)(count + k)) { // most steps of depth are empty: four at a time
             k += 4u;
@@ -560,7 +563,10 @@ static inline uint16_t r3_blend(uint32_t under, uint32_t over, uint32_t a) { // 
 #define R3_HALF 0x04000010u // half a texel up and left: the whole part is the texel before the place then
 #define R3_WIDE 0x07E0F81Fu // the colours of a pixel, five free bits above each
 static inline uint32_t r3_wide(uint32_t c) { return (c | c << 16) & R3_WIDE; }
-static inline uint32_t r3_place(uint32_t l, const uint16_t *pic) {
+#ifndef R3_HELP
+#define R3_HELP
+#endif
+R3_HELP static inline uint32_t r3_place(uint32_t l, const uint16_t *pic) {
     uint32_t c = pic[R3_TEXEL(l)];
     if (c & R3_CALM) {
         return c;

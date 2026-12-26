@@ -134,7 +134,10 @@ __attribute__((naked, noipa, section(R3_FAST_SECTION))) static void r3_events_as
 #define R3_SIFT_CORNERS "uxtb r0, r6\n ldr.w r0, [r8, r0, lsl #3]\n ubfx r1, r6, #8, #8\n ldr.w r1, [r8, r1, lsl #3]\n ubfx r2, r6, #16, #8\n ldr.w r2, [r8, r2, lsl #3]\n lsrs r3, r6, #24\n ldr.w r3, [r8, r3, lsl #3]\n"
 // `to` - `from` as they lie in the memory, and its y. The cross product of two such is v1 y2 - v2 y1: what the upper halves add to both is the same.
 #define R3_SIFT_WAY(v, y, to, from) "sub.w " v ", " to ", " from "\n add.w " y ", " v ", #0x8000\n asr.w " y ", " y ", #16\n"
-__attribute__((naked, noipa, section(R3_FAST_SECTION))) static void r3_sift_asm(__attribute__((unused)) struct r3_sift *q) {
+#ifndef R3_SORT_SECTION
+#define R3_SORT_SECTION R3_FAST_SECTION
+#endif
+__attribute__((naked, noipa, section(R3_SORT_SECTION), aligned(4))) static void r3_sift_asm(__attribute__((unused)) struct r3_sift *q) {
     __asm__ volatile(
         "push {r4-r11, lr}\n mov r10, r0\n ldrd r9, r8, [r0]\n mov.w r11, #0\n mov.w r12, #0\n"
         "1: ldr r6, [r9], #8\n" R3_SIFT_CORNERS R3_SIFT_WAY("r5", "r4", "r2", "r0") R3_SIFT_WAY("lr", "r7", "r1", "r0") // a to c, a to b

@@ -34,7 +34,7 @@ FM_FAST static int fm_wait(void) { // for the strip that is being sent
 }
 
 // Waits until the panel has gone past line l, so that what is written there shows at the next refresh, all of it.
-FM_FAST static void fm_pace(uint32_t l) {
+TH_FAR_CODE static void fm_pace(uint32_t l) { // (it only waits: not worth the RAM)
     uint32_t need = (l + 2u) * (FM_LINE_NS / 1000u) * clk_mhz, t0 = CYCLES();
     if (t0 - fm_te.at >= need) {
         return;
@@ -139,6 +139,25 @@ TH_CODE TH_OUT static void film_between(void) {
     fm.inside = 0;
     fm.face   = face;
     sn_mode   = mode;
+}
+
+// The 8 KB from 0x1100C000 belong to the live 3D (section .scene, scene_hw.h) from the first page with it on; nothing takes turns there. The notifications
+// lie in the PSRAM, which a film, and so a scene, needs anyway.
+TH_FAR_CODE static int low_scene(void) { // -> it is there
+    if (!scene_in && rest_ok && ble_psram_ok) {
+        uint32_t bad = 0, words = (uint32_t)(__scene_end - __scene_start);
+        for (uint32_t i = 0; i < words; i++) {
+            ((volatile uint32_t *)__scene_start)[i] = __scene_load[i];
+        }
+        for (uint32_t i = 0; i < words; i++) {
+            bad |= ((volatile uint32_t *)__scene_start)[i] ^ __scene_load[i];
+        }
+        __asm__ volatile("dsb\n isb" ::: "memory");
+        sc.b     = 0;
+        rest_ok  = 2; // the upper half is in use
+        scene_in = !bad;
+    }
+    return scene_in;
 }
 
 // ---------------------------------------------------------------- the built-in clock (mill.h)

@@ -704,7 +704,7 @@ def theme_area(link: UsbLink):
 
 
 def plays_films(link: UsbLink, level: int = 1) -> bool:
-    """Can this screen show a theme with a film (film.py; level 2: with live parts over it, parts.py)? Older screen firmware answers with an error."""
+    """Can this screen show a theme with a film (film.py; level 2: with live parts over it, parts.py; 3: with live 3D objects, scene.py)? Older screen firmware answers with an error."""
     st = _status(link.request(CMD_CONTROL, b"\x00\x0b", timeout=0.8))
     return bool(st and st[0] == 0 and st[1] >> 31 and st[1] & 0xFF >= level)
 

@@ -253,6 +253,7 @@ TH_CODE static void pr_windows(uint32_t rows) {
 }
 
 TH_CODE static uint32_t pr_command(uint32_t what, uint32_t kb, uint32_t *out) { // -> status
+    scene_in = 0; // it writes over the live 3D
     kb = kb < 4u ? 4u : kb > 64u ? 64u : kb & ~3u;
     if (what <= 0x0Au || what == 0x30u || what == 0x31u) {
         uint32_t t0 = CYCLES();

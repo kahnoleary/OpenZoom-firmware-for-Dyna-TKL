@@ -384,6 +384,12 @@ TH_CODE static void fm_bytes(void *to, const void *from, uint32_t n) { // (there
 }
 
 #include "parts.h"
+#ifdef TH_SCENE
+#include "scene.h"
+#define SC_STEP(s, page, t) sc_step(s, page, t)
+#else
+#define SC_STEP(s, page, t) ((void)0)
+#endif
 
 // ---------------------------------------------------------------- the widgets
 
@@ -564,6 +570,9 @@ TH_CODE static void fm_open(const uint8_t *film) { // its picture is in the memo
     fm_unpack(0);
     fm.stale = 1;
     PA_ST->first = 1;
+#ifdef TH_SCENE
+    sc_first = 1;
+#endif
     fm_all();
 }
 
@@ -575,6 +584,10 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
     struct fm_live live;
     struct pa_show parts;
     uint32_t       ground = pa_gather(page, &parts);
+#ifdef TH_SCENE
+    struct sc_scene scene;
+    uint32_t        solid = sc_of(page) && SC_NEED() ? sc_ready(&scene, page, t) : 0u; // objects
+#endif
     for (; n > 1u; n--) {
         fm_unpack(fm.frame + 1u); // too late for this one: only kept
     }
@@ -596,12 +609,22 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
         } else if (to || fm.need[s >> 3] & bit) {
             fm_copy(o, FM_PIC(ground) + s * 4u * FM_ROW, FM_STRIP_WORDS);
         } else {
+#ifdef TH_SCENE
+            if (solid) {
+                sc_skip(s);
+            }
+#endif
             continue;
         }
         fm.need[s >> 3] &= (uint8_t)~bit;
         if (parts.n) {
             pa_lay(&parts, s, o);
         }
+#ifdef TH_SCENE
+        if (solid) {
+            sc_lay(s, o);
+        }
+#endif
         if (live.n) {
             fm_lay(&live, s, o);
         }
@@ -636,6 +659,7 @@ TH_CODE __attribute__((unused)) static void fm_home(const struct th_state *s, ui
     fm_widgets(s, page, fm.stale);
     FM_NEED();
     pa_step(s, page, 0);
+    SC_STEP(s, page, fm.t);
     fm_show(page, 0, fm.t, to);
     fm_all(); // the display has not had it
 }
@@ -692,6 +716,7 @@ TH_CODE static void fm_refresh(const struct th_state *s, uint8_t page, uint32_t 
         pa_step(s, page, 1);
     }
     FM_NEED();
+    SC_STEP(s, page, fm.t + t / 1000u);
     fm_show(page, n, fm.t + t / 1000u, 0);
     th_motion_at = fm.t;
 }

@@ -11,7 +11,7 @@ import math
 import os
 import struct
 
-from . import film, parts, sysfont
+from . import film, parts, scene as scene3d, sysfont
 
 WIDTH, HEIGHT = 320, 172
 MAGIC = b"OZT1"
@@ -481,6 +481,12 @@ class Theme:
                 out += bytes(-len(out) % 4)
                 w.x, w.y = len(out) & 0xFFFF, len(out) >> 16
                 out += w.pic
+            elif w.type == T_SCENE:
+                if not w.pic or scene3d.length(w.pic) != len(w.pic):
+                    raise ThemeError("The 3D scene is not valid.")
+                out += bytes(-len(out) % 4)
+                w.x, w.y = len(out) & 0xFFFF, len(out) >> 16
+                out += w.pic
         sprites = {}
         for w in self.widgets:
             if w.type == T_SPRITE:
@@ -584,7 +590,7 @@ def parse(img: bytes):
             slot, dec, warn, crit, anim, aperiod = struct.unpack_from("<BBhhBB", img, woff + wsize * i + 24)
         markers += t == T_PAGE
         late = False if t == T_PAGE else late or t == T_SPRITE
-        if (t == 0 or t > T_RING and not (t == T_PARTS and wsize == 32 and HEADER <= x | y << 16 and not x & 3 and parts.length(img, x | y << 16)) or anim > A_TYPE or (t == T_BACKDROP and (flags > B_FILM or flags == B_MADE and w not in (1, 2) or flags == B_FILM and not (HEADER <= x | y << 16 and not x & 3 and film.length(img, x | y << 16)) or flags in BACK_BYTES and not HEADER <= x | y << 16 <= size - BACK_BYTES[flags])) or t == T_PANEL and not (16 <= w <= WIDTH and 16 <= h <= HEIGHT and x + w <= WIDTH and y + h <= HEIGHT and (flags & 255) * 2 <= min(w, h))
+        if (t == 0 or t > T_RING and not (t in (T_PARTS, T_SCENE) and wsize == 32 and HEADER <= x | y << 16 and not x & 3 and (parts if t == T_PARTS else scene3d).length(img, x | y << 16)) or anim > A_TYPE or (t == T_BACKDROP and (flags > B_FILM or flags == B_MADE and w not in (1, 2) or flags == B_FILM and not (HEADER <= x | y << 16 and not x & 3 and film.length(img, x | y << 16)) or flags in BACK_BYTES and not HEADER <= x | y << 16 <= size - BACK_BYTES[flags])) or t == T_PANEL and not (16 <= w <= WIDTH and 16 <= h <= HEIGHT and x + w <= WIDTH and y + h <= HEIGHT and (flags & 255) * 2 <= min(w, h))
                 or t == T_RING and not (8 <= w <= 80 and 1 <= h <= 16 and w + h // 2 + 2 <= x < WIDTH - w - h // 2 - 2 and w + h // 2 + 2 <= y < HEIGHT - w - h // 2 - 2) or (t > T_RECT and wsize < 32) or font > sysfont.BODY + (t in (T_ICON, T_PET)) or (0 < font <= MAX_FONTS and fonts[font - 1] is None)
                 or not 1 <= scale <= 8 or align > 2 or toff >= size or markers >= MAX_PAGES
                 or t == T_MOTION and (late or not 1 <= dec <= DOTS_MAX or flags > M_RAIN or not w or not h or x + w > WIDTH or y + h > HEIGHT)
@@ -600,12 +606,14 @@ def parse(img: bytes):
                               img[x | y << 16:][:BACK_BYTES[flags]] if t == T_BACKDROP and flags in BACK_BYTES else
                               img[x | y << 16:][:film.length(img, x | y << 16)] if t == T_BACKDROP and flags == B_FILM else
                               img[x | y << 16:][:parts.length(img, x | y << 16)] if t == T_PARTS else
+                              img[x | y << 16:][:scene3d.length(img, x | y << 16)] if t == T_SCENE else
                               img[alt | alt2 << 16:][:sprite_bytes(fg, wbg, warn & 255)] if t == T_SPRITE else None))
     return bg, start, widgets, fonts
 
 
 # ---------------------------------------------------------------- preview (mirrors firmware/screen/app/theme.h)
 
+T_SCENE = 31                             # live 3D objects over the page's film (scene.py, docs/screen-scenes.md)
 T_PARTS = 30                             # live parts over the page's film (parts.py, docs/screen-parts.md)
 T_PANEL, T_RING = 27, 28                 # the looks of the built-in pages (looks.py, firmware looks.h): a panel of the background, the timer's ring
 B_MADE, B_FILM = 10, 11                  # B_FILM: a film (film.py; screen firmware with film.h). B_MADE: a background the screen makes itself: w = the look, with the page's panels on it
@@ -1794,7 +1802,7 @@ def render(theme, state=None, page=0, mask=BUILTIN_ALL, media=None, notif=None, 
                 [(w.x, w.y, 29, 14) if w.flags & 1 else (w.x, w.y, 44 * w.scale, 24 * w.scale) for w in widgets if w.type == T_BATTERY_ICON] + \
                 [(w.x, w.y, 16 * w.scale, 14 * w.scale) for w in widgets if w.type == T_PET] + [(w.x, w.y, 96, 96) for w in widgets if w.type == T_ICON]
     for w in widgets:
-        if w.type in (T_BACKDROP, T_MOTION, T_SPRITE, T_CYCLE, T_PANEL, T_PARTS):
+        if w.type in (T_BACKDROP, T_MOTION, T_SPRITE, T_CYCLE, T_PANEL, T_PARTS, T_SCENE):
             continue
         if w.type == T_RING:
             looks.ring(cv, w, s)
@@ -1887,8 +1895,11 @@ def has_film(image: bytes) -> bool:
 
 
 def film_level(image: bytes) -> int:
-    """What the screen has to be able to play for it: 0 no film, 1 films, 2 live parts over a film as well (command 0x63 11)."""
-    return 0 if not has_film(image) else 2 if any(w.type == T_PARTS for w in parse(image)[2]) else 1
+    """What the screen has to be able to play for it: 0 no film, 1 films, 2 live parts over a film as well, 3 live 3D objects as well (command 0x63 11)."""
+    if not has_film(image):
+        return 0
+    types = {w.type for w in parse(image)[2]}
+    return 3 if T_SCENE in types else 2 if T_PARTS in types else 1
 
 
 def to_image(px):

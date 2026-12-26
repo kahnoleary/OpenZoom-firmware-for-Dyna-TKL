@@ -58,6 +58,11 @@ SECTIONS {
     __mill_load = LOADADDR(.mill);
     .mill_bss __mill_end (NOLOAD) : { *(.mill_bss*) . = ALIGN(4); __mill_bss_end = .; }
     ASSERT(__mill_bss_end <= 0x11003000, "the clock's code and buffers do not fit the 8 KB from 0x11001000")
+    /* the live 3D's inner code and variables (scene_hw.h), in the 8 KB above the radio's: over .fwup, which runs only just before the restart */
+    .scene 0x1100C000 : { __scene_start = .; *(.scene.text*) . = ALIGN(4); __scene_end = .; } AT > FAR
+    __scene_load = LOADADDR(.scene);
+    .scene_bss __scene_end (NOLOAD) : { *(.scene_bss*) . = ALIGN(4); __scene_bss_end = .; }
+    ASSERT(__scene_bss_end <= 0x1100E000, "the live 3D does not fit the 8 KB from 0x1100C000")
     ASSERT(__film_load >= __low_load + (__low_end - __low_start), "the film's code lies over the menu's in the flash")
     ASSERT(__low_bss_end + (__path_end - __path_start) <= 0x11003000, "the drawing path does not fit the 8 KB from 0x11001000")
     .ble_stack (NOLOAD) : ALIGN(8) {

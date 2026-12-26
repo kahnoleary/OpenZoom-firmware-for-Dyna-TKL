@@ -11,6 +11,9 @@ static unsigned long long spent[4];
 #define main film_main
 #include "film_host.c"
 #undef main
+#ifndef PARTS_MAIN
+#define PARTS_MAIN main
+#endif
 
 static struct th_state S;
 static void set(const char *what, int v) {
@@ -34,7 +37,7 @@ static int step(uint32_t gone) {
     for (int i = 0; i < 80; i++) n += sent[i];
     return n;
 }
-int main(int argc, char **argv) {
+int PARTS_MAIN(int argc, char **argv) {
     if (argc < 5) return 2;
     FILE *f = fopen(argv[2], "rb");
     fseek(f, 0, SEEK_END);

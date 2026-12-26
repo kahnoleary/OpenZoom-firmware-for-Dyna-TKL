@@ -396,9 +396,13 @@ UP_CODE static void upload_command(void) { // main loop only: never while the di
         value  = get32(FL_PTR(FWU_WORDS)) != 0xFFFFFFFFu;
 #endif
 #ifdef TH_FILM
-    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 11) { // films as backgrounds: what it plays (1: OZF1; 2: live parts over it as well, OZP1) | bit 31: this module can (its PSRAM works)
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 11) { // films as backgrounds: what it plays (1: OZF1; 2: live parts over it as well, OZP1; 3: live 3D objects, OZS1) | bit 31: this module can (its PSRAM works)
         status = UP_OK;
+#ifdef TH_SCENE
+        value  = 3u | (uint32_t)(FM_OK() != 0) << 31;
+#else
         value  = 2u | (uint32_t)(FM_OK() != 0) << 31;
+#endif
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 12) { // the last step with a new picture | without one << 16, in 0.01 ms
         status = UP_OK;
         value  = fm.work | (uint32_t)fm.dots << 16;

@@ -1117,11 +1117,16 @@ TH_CODE static void pc_pages_drop(void) {
     nt_drop();
 }
 
-#define NT_RAM 0x1100C000UL
-_Static_assert(NT_RAM + 18u * PC_PAGE_MAX <= 0x1100E000UL, "the notifications must fit the RAM");
+#define NT_LOW 0x1100C000UL
+#ifdef OZ_MENU
+#define NT_RAM (ble_psram_ok ? 0x221F0000UL : NT_LOW) // in the PSRAM, behind PA_ST: the live 3D has that RAM (low_scene)
+#else
+#define NT_RAM NT_LOW
+#endif
+_Static_assert(NT_LOW + 18u * PC_PAGE_MAX <= 0x1100E000UL, "the notifications must fit the RAM");
 #include "notif_read.h" // reading the notifications one by one (command 0x7C, Fn+Enter)
 
-TH_CODE static void pc_page_command(const uint8_t *p, uint32_t n) {
+UP_FAR static void pc_page_command(const uint8_t *p, uint32_t n) {
     uint8_t  cmd = up_cmd, status = 0;
     if (cmd == 0x7C) {
         nt_command(p, n);
@@ -2057,6 +2062,7 @@ TH_CODE static void handle_fast(const uint8_t *p, uint16_t n) {
             pc_pages_drop();
 #ifdef OZ_MENU
             mn_drop(); // and over what the menu has there
+            scene_in = 0;
 #endif
 #ifdef BLE
             low_drop();

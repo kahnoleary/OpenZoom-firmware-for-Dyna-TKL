@@ -32,7 +32,7 @@ int main(int ac, char **av) {
             }
             b.model = &o; b.pic = pic; b.size = 256; for (int a = 0; a < 9; a++) b.turn[a] = m[a];
             r3_corners(&b, 1, 80 * 16, 80 * 16); if (r3.dropped) bad += 1000;
-            for (int j = 0; j < o.corners; j++) { int x = r3.pt[j].x, y = r3.pt[j].y; x = x < y ? x : y; lo = x < lo ? x : lo; x = r3.pt[j].x > r3.pt[j].y ? r3.pt[j].x : r3.pt[j].y; hi = x > hi ? x : hi; }
+            for (int j = 0; j < o.corners; j++) { int x = R3_X(R3_XY(j)), y = R3_Y(R3_XY(j)); x = x < y ? x : y; lo = x < lo ? x : lo; x = R3_X(R3_XY(j)) > R3_Y(R3_XY(j)) ? R3_X(R3_XY(j)) : R3_Y(R3_XY(j)); hi = x > hi ? x : hi; }
         }
         printf("%u %u %d %d\n", r, bad, (int)lo, (int)hi);
     }

@@ -15,6 +15,8 @@
 extern uint32_t __path_start[], __path_end[], __low_bss_end[];
 #ifdef OZ_MENU
 extern uint32_t __low_load[], __low_start[], __low_end[], __film_load[], __film_start[], __film_end[], __mill_load[], __mill_start[], __mill_end[];
+extern uint32_t __scene_load[], __scene_start[], __scene_end[];
+static uint8_t  scene_in; // the live 3D's code is in its place
 #endif
 enum { LOW_NONE, LOW_MENU, LOW_PATH, LOW_FILM, LOW_MILL };
 static uint8_t  low_has;

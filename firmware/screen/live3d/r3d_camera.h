@@ -50,6 +50,13 @@ R3_ONCE static __attribute__((unused)) void r3_camera_zoom(struct r3_camera *c, 
     c->to_zoom += by * 256;
     c->to_zoom = c->to_zoom > 256 << 8 ? 256 << 8 : c->to_zoom < 96 << 8 ? 96 << 8 : c->to_zoom; // never past the window's edge
 }
+// The nine numbers for r3_corners: turned about its own upright axis first, then tilted towards the viewer. x right, y up, z away.
+R3_ONCE static __attribute__((unused)) void r3_look(uint32_t turn, uint32_t tilt, int16_t *m) {
+    int32_t sy = r3_sin(turn), cy = r3_sin(turn + 0x4000u), sx = r3_sin(tilt), cx = r3_sin(tilt + 0x4000u);
+    m[0] = (int16_t)cy, m[1] = 0, m[2] = (int16_t)sy;
+    m[3] = (int16_t)(-(sx * sy) >> 14), m[4] = (int16_t)cx, m[5] = (int16_t)((sx * cy) >> 14);
+    m[6] = (int16_t)(-(cx * sy) >> 14), m[7] = (int16_t)-sx, m[8] = (int16_t)((cx * cy) >> 14);
+}
 // One picture later. m: for r3_corners. The rest of the way shrinks by the same share in the same time (a quarter of a second for about two thirds).
 R3_ONCE static __attribute__((unused)) void r3_camera_step(struct r3_camera *c, uint32_t ms, int16_t *m) {
     ms          = ms > 100u ? 100u : ms;
@@ -61,11 +68,7 @@ R3_ONCE static __attribute__((unused)) void r3_camera_step(struct r3_camera *c, 
     c->tilt += ((c->to_tilt - c->tilt) * k) >> 8;
     c->zoom += ((c->to_zoom - c->zoom) * k) >> 8;
     r3.foc     = (int32_t)(c->foc * (uint32_t)(c->zoom >> 4) >> 12);
-    int32_t sy = r3_sin((uint32_t)c->turn >> 8), cy = r3_sin(((uint32_t)c->turn >> 8) + 0x4000u), sx = r3_sin((uint32_t)c->tilt >> 8), cx = r3_sin(((uint32_t)c->tilt >> 8) + 0x4000u);
-    // Turned about its own upright axis first, then tilted towards the viewer. x right, y up, z away.
-    m[0] = (int16_t)cy, m[1] = 0, m[2] = (int16_t)sy;
-    m[3] = (int16_t)(-(sx * sy) >> 14), m[4] = (int16_t)cx, m[5] = (int16_t)((sx * cy) >> 14);
-    m[6] = (int16_t)(-(cx * sy) >> 14), m[7] = (int16_t)-sx, m[8] = (int16_t)((cx * cy) >> 14);
+    r3_look((uint32_t)c->turn >> 8, (uint32_t)c->tilt >> 8, m);
 }
 
 // Where an object is, and how it is turned: about its own upright axis first, then tilted towards the viewer, then rolled in the picture. 1/65536 turn.

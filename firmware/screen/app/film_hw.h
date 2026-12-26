@@ -24,6 +24,10 @@
 #define FM_PACE(l) fm_pace(l)
 #define FM_POLL() uart_rx_poll()
 #define FM_BETWEEN() film_between()
+#define TH_SCENE // live 3D objects over a film (scene.h)
+#define SC_HW "scene_hw.h"
+#define SC_NEED() low_scene()
+static int low_scene(void);
 
 static uint8_t ble_psram_ok, hz_fast;
 static void    low_film(void);

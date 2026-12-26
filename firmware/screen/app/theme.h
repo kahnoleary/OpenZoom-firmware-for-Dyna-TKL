@@ -119,6 +119,7 @@ enum {
                      // first + g * n + (p + shift) mod n, shift = (step * aperiod / 32) mod n. At most one a page; every ramp must be periodic
     TW_TYPES
 };
+#define TW_SCENE 31u    // live 3D objects over the page's film (scene.h, docs/screen-scenes.md); x, y as TW_PARTS. Only with TH_SCENE
 #define TW_PARTS 30u    // live parts over the page's film (parts.h, docs/screen-parts.md); x, y = offset (low, high half) of them. Only with TH_FILM
 #ifdef TH_LOOKS // the looks of the built-in pages: looks.h
 #define TB_MADE 10u     // backdrop: the screen makes it itself, with the page's panels on it; w = the look, 1 glass, 2 calm. In a theme it is a plain colour
@@ -367,6 +368,12 @@ PA_CODE static int pa_ok(const uint8_t *b, uint32_t size);
 #else
 #define TH_IS_PARTS(w) 0
 #endif
+#ifdef TH_SCENE
+static int sc_ok(const uint8_t *b, uint32_t size);
+#define TH_IS_SCENE(w) ((w)[0] == TW_SCENE && wsize == 32u)
+#else
+#define TH_IS_SCENE(w) 0
+#endif
 TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
     if (th_u32(img) != THEME_MAGIC) {
         return 0;
@@ -396,7 +403,7 @@ TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
             (w[0] == TW_MOTION && (w[25] == 0 || w[25] > TH_DOTS_MAX || th_u16(w + 20) >= TM_KINDS || !th_u16(w + 8) || !th_u16(w + 10) ||
                                    (uint32_t)th_u16(w + 4) + th_u16(w + 8) > TH_W || (uint32_t)th_u16(w + 6) + th_u16(w + 10) > TH_H)) ||
             (w[0] == TW_SPECTRUM && (w[25] == 0 || w[25] > TH_BANDS_MAX)) || (w[0] == TW_CYCLE && !th_cycle_ok(w)) || (w[0] == TW_SPRITE && !th_sprite_ok(w, size)) || (w[0] == TW_MOTION && late) ||
-            w[0] == 0 || (w[0] >= TH_TYPES_ALL && !TH_IS_PARTS(w)) || !lk_widget_ok(w) || w[1] > TH_SYS_BODY + TH_HAS_SIGNS(w) || (w[1] && TH_OWN_FONT(w) && th_u32(img + 16 + 4 * w[1]) == 0) ||
+            w[0] == 0 || (w[0] >= TH_TYPES_ALL && !TH_IS_PARTS(w) && !TH_IS_SCENE(w)) || !lk_widget_ok(w) || w[1] > TH_SYS_BODY + TH_HAS_SIGNS(w) || (w[1] && TH_OWN_FONT(w) && th_u32(img + 16 + 4 * w[1]) == 0) ||
             (w[0] == TW_BACKDROP && th_u16(w + 20) >= TH_KINDS_ALL) ||
             (w[0] == TW_BACKDROP && th_u16(w + 20) == TB_PHOTO &&
              (size < THEME_HEADER + TH_PHOTO || th_u32(w + 4) < THEME_HEADER || th_u32(w + 4) > size - TH_PHOTO)) ||
@@ -409,6 +416,11 @@ TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
         if (TH_IS_PARTS(w) && (th_u32(w + 4) < THEME_HEADER || th_u32(w + 4) > size || (th_u32(w + 4) & 3u) || !pa_ok(img + th_u32(w + 4), size - th_u32(w + 4)))) {
             return 0;
         }
+#ifdef TH_SCENE
+        if (TH_IS_SCENE(w) && (th_u32(w + 4) < THEME_HEADER || th_u32(w + 4) > size || (th_u32(w + 4) & 3u) || !sc_ok(img + th_u32(w + 4), size - th_u32(w + 4)))) {
+            return 0;
+        }
+#endif
         if (w[0] == TW_BACKDROP && th_u16(w + 20) == TB_FILM) {
             uint32_t at = th_u32(w + 4);
             if (at < THEME_HEADER || at > size || (at & 3u) || !fm_ok(img + at, size - at)) {
@@ -2952,7 +2964,7 @@ TH_CODE static void th_draw(const struct th_state *s, uint8_t page, int all) {
             th_drawn[i].hash = 0;
             th_drawn[i].w    = 0;
         }
-        if (w[0] == TW_BACKDROP || w[0] == TW_MOTION || w[0] == TW_SPRITE || w[0] == TW_CYCLE || w[0] == TW_PARTS) {
+        if (w[0] == TW_BACKDROP || w[0] == TW_MOTION || w[0] == TW_SPRITE || w[0] == TW_CYCLE || w[0] == TW_PARTS || w[0] == TW_SCENE) {
             continue;
         }
 #ifdef TH_LOOKS
