@@ -8,3 +8,4 @@ screen_ble.bin
 *_local.elf
 ble_key_private.h
 *.key
+openzoom_screen*

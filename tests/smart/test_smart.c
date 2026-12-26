@@ -101,6 +101,19 @@ static void test_health(void) {
     }
     assert(pressed_n == 50 && !k->slow && !k->recent && !k->doubles);
 
+    start(ZD_DEBOUNCE_EAGER); // one bad moment: the filter goes after enough clean presses; a bounce starts the count anew
+    k->filter = 15;
+    for (int i = 0; i < 2 * ZH_CALM; i++) {
+        if (i == ZH_CALM / 2) {
+            scan(true, 20);
+            scan(false, 8);
+        }
+        scan(true, 20);
+        scan(false, 40);
+        if (i == ZH_CALM + 10) assert(k->filter);
+    }
+    assert(!k->filter && !k->doubles);
+
     start(ZD_DEBOUNCE_EAGER); // a bad switch: both the touch and the release bounce for up to 13 ms
     srand(5);
     for (int i = 0; i < 2000; i++) {

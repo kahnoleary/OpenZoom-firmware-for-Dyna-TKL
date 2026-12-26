@@ -1,6 +1,6 @@
-# The page menu on the keyboard's screen: plan, design and test build
+# The page menu on the keyboard's screen: plan, design and how it is built
 
-Status: **test version, running on the owner's keyboard since 2026-12-24.** Both layouts open, turn and close there. It turns at 24.5 ms a picture and the owner calls it very smooth (see 5). The normal firmware has only the "home at once" key.
+Status: **part of the normal screen firmware since release 1.1** (the release is built with `MENU=1 BLE=1`). It has run on the owner's keyboard since 2026-12-24, first as a test version. Both layouts open, turn and close there. It turns at 24.5 ms a picture and the owner calls it very smooth (see 5). Firmware 1.0 has no page menu.
 Labels: **[measured]** on the owner's keyboard, **[simulated]** on the PC (the behaviour is the real code's, the times are a model), **[calculated]**, **[code]** read in our source, **[assumed]**.
 
 ## In short
@@ -8,7 +8,7 @@ Labels: **[measured]** on the owner's keyboard, **[simulated]** on the PC (the b
 - **The menu is one screen that lists every page.** Choose one and it opens. No settings in it: those stay in the app and on their keys.
 - **Two layouts are built, the List and the Knob.** The user picks one in the app: Screen > Pages > Look and page menu. The List is the start value.
 - The look: the page itself out of focus behind it, a glass bar or ring, thin line signs, Barlow letters, movement like a soft spring.
-- The panel's "refresh done" signal (TE) is **wired and arrives: 47.0 refreshes a second** [measured]; the test version waits for it.
+- The panel's "refresh done" signal (TE) is **wired and arrives: 47.0 refreshes a second** [measured on 2026-12-24; since 1.1 it is 60 on the cable]; the menu waits for it.
 - **Signs:** thin lines, lines in colour, lines on glass, names only, or the first coloured tiles. The user picks in the app; lines are the start value. The owner found the tiles too much like a cartoon.
 
 ## Decided by the owner
@@ -81,7 +81,7 @@ It lists the pages in today's order: home, picture, the theme's own pages, then 
 | 30 s without a key | | returns to the page you came from |
 
 - The menu opens with the present page chosen. It stops at both ends.
-- **One exception:** on the notifications page, Select reads the notifications, as today. There **Back opens the menu** (in the test version; not yet agreed with the owner). If there are none, Select opens it.
+- **One exception:** on the notifications page, Select reads the notifications, as today. There **Back opens the menu** (so in 1.1; not yet agreed with the owner). If there are none, Select opens it.
 - A theme's pages have no names in the theme file. They are called *Theme page 2* to *8*, but the one with live PC values is *System information* (*System info* on the screen, so that the temperature fits beside it), like the screen's own page that it replaces. The app says the same.
 
 ### The first four layouts
@@ -104,7 +104,7 @@ All were also tried with 19 pages and the longest names. The names are never sma
 
 ### Home at once
 
-Command 0x39 with the new value **5**, sent by the keyboard, in the normal firmware:
+Command 0x39 with the new value **5**, sent by the keyboard, also understood by a screen firmware built without the menu:
 
 - Goes to the home page from every page and out of reading notifications. At home already: nothing is redrawn. During an upload: ignored.
 - **Older OpenZoom screens ignore 5** (read in every version in git): they only confirm the message. What the maker's own firmware does with it is not known.
@@ -127,11 +127,11 @@ Command 0x39 with the new value **5**, sent by the keyboard, in the normal firmw
 - **Data that changes meanwhile** goes into the stored picture, not onto the display. After the movement nothing old is shown.
 - Upload, screen off or a failed copy end the menu at once.
 
-## 5. The test version
+## 5. How it is built
 
 ![Both layouts as the firmware draws them](images/ux/screen-menus/filmstrip.png)
 
-Drawn by the firmware's own code on the PC, with a built-in theme.
+Drawn by the firmware's own code on the PC, over the built-in status page, with the thin line signs (`docs/ux/screen/make_menus.py film`).
 
 **How it is drawn.** Nothing of the menu is stored as a picture. The processor makes each column of 172 pixels while the DMA sends the one before, in the panel's own order. A column is the page out of focus (a grid of 21 x 12 colours), the glass, then the letters and signs. Those are ready-made pictures in the flash (`menu_art.h`, 270 KB, made by `docs/ux/screen/make_menu_art.py`).
 
@@ -150,7 +150,7 @@ Drawn by the firmware's own code on the PC, with a built-in theme.
 The aim is under 21 ms, one picture for every refresh. A pixel of the ground takes about 30 clock cycles for 11 instructions, so the processor seemed to wait for the RAM too.
 Measured (a speed test in that image, since removed): code in RAM runs at **1 clock cycle** for a simple instruction, code from the flash at 1.8 to 2.7, a load or a store takes 2. So code in RAM does not wait.
 
-**Tested on the PC:** every key path in both layouts, thousands of random keys from four pages, also without the TE signal. It always came to rest in the right place, with exactly the picture that plain drawing gives (`test/test_menu.py`). With its switch off, the normal image is byte for byte the same.
+**Tested on the PC:** every key path in both layouts, thousands of random keys from four pages, also without the TE signal. It always came to rest in the right place, with exactly the picture that plain drawing gives (`test/test_menu.py`). Built without `MENU=1`, the image was byte for byte the one from before the menu.
 
 ### Which layout
 
@@ -159,7 +159,7 @@ The screen keeps it in the key store (`ble_key_store.h`, byte 8 of the boot reco
 
 ### Testing it on the keyboard
 
-Image: `firmware/screen/app/screen_menu_local.bin` (local, not in git), SHA-256 begins `4b3d12589763bc7c` (takes a new firmware while it runs, the menu opens after a restart too; written to the owner's keyboard and read back on 2026-12-24, 6 of 6 restarts fine). Build it again with `MENU=1 BLE=1 sh build.sh`.
+The steps of the first test, 2026-12-24. Image then: `firmware/screen/app/screen_menu_local.bin` (local, not in git), SHA-256 begins `4b3d12589763bc7c` (takes a new firmware while it runs, the menu opens after a restart too; written to the owner's keyboard and read back on 2026-12-24, 6 of 6 restarts fine). Build it again with `MENU=1 BLE=1 sh build.sh`.
 
 1. Close the app. Write the image: `python tools/screenwrite.py firmware/screen/app/screen_menu_local.bin`.
 2. Hold **Fn** and turn the knob: the List opens. Turn on to choose, press the knob (or Fn+Enter) to open the page, hold the knob (or Fn+Esc) to go back. Choose *Knob* in the app and open it again.
@@ -168,9 +168,9 @@ Image: `firmware/screen/app/screen_menu_local.bin` (local, not in git), SHA-256 
 5. Type fast while it moves. Is a letter missing or doubled?
 6. The same with a moving theme, and with the app connected over Bluetooth.
 7. Read the times, app closed: `python firmware/screen/app/test/menu_read.py`.
-8. Go back to the normal firmware: `python tools/screenwrite.py firmware/screen/app/screen_ble.bin`.
+8. Go back to the firmware without the menu: `python tools/screenwrite.py firmware/screen/app/screen_ble.bin`.
 
-Fn + knob and holding Fn+Backspace also need the new keyboard firmware.
+Fn + knob and holding Fn+Backspace also need the keyboard firmware 1.1.
 
 ## 6. The looks of the pages
 

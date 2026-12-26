@@ -4,6 +4,9 @@
 //
 // Host report: [0]=0x1C [1]=type 2/3 (bit 7: more fragments) [2..3]=offset LE
 //              [5]=length [6..7]=CRC-16/CCITT-FALSE LE [8..31]=A5 frame bytes
+// Type 7 (OpenZoom, docs/screen-transfer-speed.md): as type 2, with the data scrambled, [4] is the seed (zd_scramble.h).
+// Type 6: as type 7, but only the last piece of a frame is answered, and only a whole, undamaged frame goes on. An older firmware answers every
+// piece of it with "refused": that is how the PC app finds out.
 #include <string.h>
 #include "quantum.h"
 #include "raw_hid.h"
@@ -14,6 +17,7 @@
 #include "zd_perkey.h"
 #include "zd_audio.h"
 #include "zd_screen_rom.h"
+#include "zd_scramble.h"
 #include "zd_provision.h"
 
 #define HID_ID 0x1C
@@ -30,6 +34,8 @@
 
 static uint8_t  tx[ZD_SCREEN_MAX_FRAME];
 static uint8_t  host_type;
+static uint16_t quiet_have; // type 6: bytes of the frame so far; QUIET_LOST: a piece is missing
+#define QUIET_LOST 0xFFFFu
 static bool     window_open;
 static uint32_t window_timer;
 
@@ -59,12 +65,23 @@ static bool host_fragment(const uint8_t *data) {
     bool     more   = data[1] & 0x80;
     uint16_t offset = data[2] | ((uint16_t)data[3] << 8);
     uint8_t  len    = data[5];
+    bool     quiet  = type == 6;
 
-    host_type = type;
-    if ((type != 2 && type != 3) || len == 0 || len > HID_CHUNK || offset + len > sizeof(tx)) {
+    host_type = type > 3 ? 2 : type;
+    if (type < 2 || type == 4 || type == 5 || type > 7 || len == 0 || len > HID_CHUNK || offset + len > sizeof(tx)) {
+        quiet_have = QUIET_LOST;
         return false;
     }
-    memcpy(&tx[offset], &data[HID_DATA], len);
+    if (quiet && offset != 0 && offset != quiet_have) { // nobody was told about the piece that is missing: the last one is refused
+        quiet_have = QUIET_LOST;
+        return false;
+    }
+    if (type > 3) {
+        zd_unscramble(&tx[offset], &data[HID_DATA], len, data[4], offset);
+    } else {
+        memcpy(&tx[offset], &data[HID_DATA], len);
+    }
+    quiet_have = !quiet ? QUIET_LOST : more ? (uint16_t)(offset + len) : offset; // the last piece alone may come again when the queue was full
 
     if (!more) {
         uint16_t total = offset + len;
@@ -73,6 +90,10 @@ static bool host_fragment(const uint8_t *data) {
         }
         // Type 3: the host may leave out the trailing checksum.
         uint16_t payload_len = ((uint16_t)tx[2] << 8) | tx[3];
+        if (quiet && (payload_len + 5u != total || zd_screen_checksum(&tx[1], total - 2) != tx[total - 1])) {
+            quiet_have = QUIET_LOST;
+            return false;
+        }
         if (type == 3 && payload_len <= ZD_SCREEN_MAX_PAYLOAD && payload_len + 3 < total) {
             tx[payload_len + 4] = zd_screen_checksum(&tx[1], payload_len + 3);
             total               = payload_len + 5;
@@ -89,7 +110,8 @@ static bool host_fragment(const uint8_t *data) {
         zd_prov_forwarded(tx, total);
         zd_keep_note(tx, total);
         zd_prov_wipe(tx, total); // a provisioning frame carries the key: nothing of it stays in this buffer
-        tx[0] = 0;
+        tx[0]      = 0;
+        quiet_have = QUIET_LOST;
     }
     window_open  = true;
     window_timer = timer_read32();
@@ -183,7 +205,9 @@ bool via_command_kb(uint8_t *data, uint8_t length) {
     // ACK: type byte keeps its top two bits, low bits = 1 for success.
     uint8_t ack[HID_LEN] = {HID_ID};
     ack[1]               = (data[1] & 0xC0) | (host_fragment(data) ? 1 : 0);
-    send_report(ack);
+    if (data[1] != (6 | 0x80)) { // QUIET, and more follows
+        send_report(ack);
+    }
     return true;
 }
 

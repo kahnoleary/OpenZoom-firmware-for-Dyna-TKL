@@ -11,7 +11,7 @@
 #include <string.h>
 #include "../font5x7.h"
 
-static uint16_t lcd[320][172], page_px[172][320], pic[6][320 * 172];
+static uint16_t lcd[320][172], page_px[172][320], pic[7][320 * 172];
 static uint32_t over[320 * 176], wx, wy, ww, wi, line, spans[2];
 static int      into, sent[80], twice;
 static void one(uint32_t x, uint32_t y, uint16_t c) {
@@ -45,6 +45,8 @@ static uint32_t lk_ram[320 * 172 / 2], lk_grid_ram[256];
 #define FM_PIC(i) ((volatile uint16_t *)pic[i])
 #define FM_OVER ((volatile uint32_t *)over)
 #define FM_OK() 1
+static uint32_t pa_mem[64]; // struct pa_state
+#define PA_ST ((struct pa_state *)(void *)pa_mem)
 #define FM_FAST
 #define FM_TAB
 #define FM_DATA

@@ -255,5 +255,5 @@ The prompt made from this: [screen-mcu-optimization-prompt.md](screen-mcu-optimi
 
 | Unknown | Changes | How to find out |
 |---|---|---|
-| Why the theme pauses for some seconds after a Bluetooth connection | smoothness | `perf.h` right after connecting |
+| ~~Why the theme pauses for some seconds after a Bluetooth connection~~ **found 2026-12-25**: a banner "BLE LINK OK" stayed for 5 s, and the page stands still under a banner. It is gone, like the ones at the start | smoothness | read in `ble_radio.h`; to be seen on the module |
 | Power the display takes at 60 | whether battery may use it too | not measurable over the cable; a day on battery with each setting |

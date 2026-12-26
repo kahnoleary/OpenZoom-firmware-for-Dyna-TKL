@@ -67,6 +67,13 @@ class TransportError(Exception):
     pass
 
 
+def foreign(asked: bytes, got: bytes) -> bool:
+    """Whether a report is the answer to somebody else's question. Windows and Linux give every report of the keyboard to everyone who has it open,
+    so the answers to the live screen data (0x1C) also reach the one who reads the keymap. An answer to a command starts with the command, or
+    with 0xFF for one the keyboard does not know. The screen's own channel (0x1C) sorts its reports itself."""
+    return asked[0] != 0x1C and got[0] not in (asked[0], 0xFF)
+
+
 class ViaError(Exception):
     pass
 

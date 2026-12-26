@@ -69,16 +69,15 @@ Item {
         Pic { id: now; n: Math.floor(pics.at); opacity: q.v * (1 - pics.next) / Math.max(0.01, 1 - pics.all * pics.next) }
         Pic { n: (now.n + 1) % pics.count; opacity: q.v * pics.next } }
     // what is different for every key: one small picture, four points to a key, drawn large. So the light runs softly from key to key.
+    // Its name says all that is on it (boardbridge.py paints it). Not a `layer`: Qt draws the whole window once more after every change of one.
     function hash(a, b) { var h = (a * 73 + b * 151 + 0x3d) & 255; h ^= h >> 4; h = (h * 167 + 13) & 255; return h ^ (h >> 3) }
     function snow(k) { var c = k.lx >> 3, n = Math.floor(ms * ((light.speed || 0) + 32) / 1024) + c * 97, ph = n & 255
         if (hash(c, (n >> 8) & 255) >= 150) return 0
         var d = Math.abs(k.ly - ((ph * 80) >> 8)); return d < 8 ? (255 - ph) / 255 * (1 - d / 8) : 0 }
     function hit(k) { var best = 0; for (var i = 0; i < hits.length; i++) if (hits[i].led === k.led) best = Math.max(best, 1 - (ms - hits[i].at) * ((light.speed || 0) + 2) / 65280); return best }
     function bar(k) { return k.ly >= 80 || (80 - k.ly) * 3 < loud * (160 + (hash(k.lx >> 4, 5) & 0x5f)) ? 1 : 0 }
-    Item { visible: q.mine.length > 0; x: -q.x0 * q.u; y: -q.y0 * q.u; width: 73; height: 25; transformOrigin: Item.TopLeft; scale: q.u / 4
-        layer.enabled: true; layer.smooth: true; layer.textureSize: Qt.size(73, 25)
-        Repeater { model: q.mine
-            Rectangle { readonly property real on: q.e === 9 ? q.snow(modelData) : q.e === 7 ? q.hit(modelData) : q.bar(modelData)
-                visible: on > 0; opacity: on; x: Math.round(modelData.x * 4); y: Math.round(modelData.y * 4); width: Math.round(modelData.w * 4); height: Math.round(modelData.h * 4)
-                color: q.hues(q.e === 11 ? q.h + (modelData.lx >> 4) * 14 / 256 : q.h) } } }
+    function lamps() { return mine.map(function (k) { var on = e === 9 ? snow(k) : e === 7 ? hit(k) : bar(k)
+        return on > 0 ? [Math.round(k.x * 4), Math.round(k.y * 4), Math.round(k.w * 4), Math.round(k.h * 4), Math.round(Math.min(1, on) * 10000), String(hues(e === 11 ? h + (k.lx >> 4) * 14 / 256 : h)).slice(-6)].join(".") : "" }).filter(function (k) { return k !== "" }).join("-") }
+    Image { readonly property string lit: q.mine.length ? q.lamps() : ""; visible: lit !== ""; source: lit !== "" ? "image://keylight/lamps/" + lit : ""
+        x: -q.x0 * q.u; y: -q.y0 * q.u; width: 73; height: 25; transformOrigin: Item.TopLeft; scale: q.u / 4; smooth: true }
 }

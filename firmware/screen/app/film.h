@@ -10,7 +10,7 @@
 // widget changes. A step unpacks a strip in the RAM, keeps it, lays the moving dots and pictures over it, then the widgets, and sends it while the
 // next one is made. It follows the refresh of the panel down the lines (FM_PACE), so nothing tears.
 //
-// Before including, define: FM_PIC(i) (picture i as volatile uint16_t *, 0 to 2), FM_OVER (320 x 176 words), FM_OK() (that memory works),
+// Before including, define: PA_ST (a struct pa_state in slow memory), FM_PIC(i) (picture i as volatile uint16_t *, 0 to 2, 5 and 6), FM_OVER (320 x 176 words), FM_OK() (that memory works),
 // FM_FAST / FM_TAB / FM_DATA (where the inner code, its tables and its buffers go), FM_NEED() (they are there), FM_INTO(i) and FM_INTO_END() (TH_FILL
 // and TH_WINDOW draw into picture i only), FM_SPAN(a, b) (the columns a to b (exclusive) they reached since), FM_ASIDE() (drawing goes somewhere
 // else than to the display), FM_BEGIN(), FM_LINE(l), FM_SEND(p), FM_END() (the display: a stream, where it goes on, a strip of 344 words),
@@ -27,15 +27,18 @@
 #define FM_PICS 8u
 #define FM_HEAD 32u
 #define FM_BOOK 1024u
-#define FM_NEAR 128u
+#define FM_NEAR 88u  // as many as there is room for
 #define FM_PARTS 6u
 #define FM_FRAMES_MAX 9000u
 #define FM_MASK 0x07E0F81Fu
+#ifndef FM_SPENT
+#define FM_SPENT(what, n) ((void)0) // the tests count pixels: 0 mixed, 1 stored, 2 moved or partly there, 3 strips of ground
+#endif
 #define FM_TICKS 60u       // steps a second of what moves on a page with a film
 #ifndef FM_BETWEEN
 #define FM_BETWEEN() ((void)0)
 #endif
-enum { FM_FILM, FM_BLACK, FM_WHITE, FM_STILL = 5 }; // pictures, see FM_PIC (what is left between them is FM_OVER's)
+enum { FM_FILM, FM_BLACK, FM_WHITE, FM_STILL = 5, FM_BAKED }; // pictures, see FM_PIC (what is left between them is FM_OVER's)
 enum { FK_KEPT, FK_STILL, FK_MOVED, FK_PLAIN, FK_NEWRAW, FK_NEWCODE, FK_OLDRAW, FK_OLDCODE, FK_OLDWIDE, FK_HALVES, FK_EXACT };
 
 static struct {
@@ -67,14 +70,20 @@ TH_CODE static int fm_ok(const uint8_t *f, uint32_t size) { // the film's own of
     return 1;
 }
 
-TH_CODE static const uint8_t *fm_of(uint8_t page) { // the film of a page of the theme, or 0
+TH_CODE static const uint8_t *fm_of(uint8_t page) { // the film of a page of the theme, or 0. Of several: the one for this weather (alt, alt2: a bit each), else the first
+    const uint8_t *film = 0;
     for (uint8_t i = th_page_at[page]; i < th_page_at[page + 1u] - 1u; i++) {
         const uint8_t *w = th_widget_at(i);
         if (w[0] == TW_BACKDROP) {
-            return th_u16(w + 20) == TB_FILM ? th_img + th_u32(w + 4) : 0;
+            if (th_u16(w + 20) != TB_FILM) {
+                return film;
+            }
+            if (!film || (th_wsize == 32u && th_u32(w + 16) >> fm.sky & 1u)) {
+                film = th_img + th_u32(w + 4);
+            }
         }
     }
-    return 0;
+    return film;
 }
 
 // ---------------------------------------------------------------- unpacking
@@ -366,15 +375,39 @@ FM_FAST static void fm_lay(const struct fm_live *v, uint32_t s, uint32_t *strip)
     }
 }
 
+TH_CODE static void fm_bytes(void *to, const void *from, uint32_t n) { // (there is no library)
+    volatile uint8_t *d = to;
+    const uint8_t    *s = from;
+    for (; n; n--) {
+        *d++ = *s++;
+    }
+}
+
+#include "parts.h"
+
 // ---------------------------------------------------------------- the widgets
 
 // A line of FM_OVER: runs, each a word first pixel | pixels << 8 | kind << 16, then for kind 1 one word (the colour of all), for kind 2 a word a pixel: its colour
 // times its strength in the places of FM_MASK, five bits up, and in the lowest five bits how much of 32 shows through. 0 ends the line.
-FM_FAST static void fm_over(uint32_t line, uint16_t *row) {
-    const volatile uint32_t *q = FM_OVER + line * FM_SLOT;
-    uint32_t                 h;
-    while ((h = *q++) != 0) {
+// A part (parts.h) has kind 3 too: colours, two in a word.
+FM_FAST static void fm_over(const volatile uint32_t *q, const volatile uint32_t *end, uint16_t *row) {
+    uint32_t h;
+    while (q < end && (h = *q++) != 0) {
         uint16_t *o = row + (h & 255u), *e = o + (h >> 8 & 255u);
+        if (e > row + FM_ROW) {
+            return; // damaged
+        }
+        FM_SPENT(h >> 16 != 2u, h >> 8 & 255u);
+        if (h >> 16 == 3u) {
+            for (; o + 1 < e; o += 2) {
+                uint32_t v = *q++;
+                __builtin_memcpy(o, &v, 4);
+            }
+            if (o < e) {
+                *o = (uint16_t)*q++;
+            }
+            continue;
+        }
         if (h >> 16 == 1u) {
             uint32_t c = *q++;
             while (o < e) {
@@ -443,14 +476,6 @@ TH_CODE static void fm_over_make(uint32_t from, uint32_t to) { // lines from..to
 #ifndef TH_LOOKS
 TH_CODE static void th_draw(const struct th_state *s, uint8_t page, int all);
 #endif
-
-TH_CODE static void fm_bytes(void *to, const void *from, uint32_t n) { // (there is no library)
-    volatile uint8_t *d = to;
-    const uint8_t    *s = from;
-    for (; n; n--) {
-        *d++ = *s++;
-    }
-}
 
 // The widgets of the page: those that changed (all = 1: every one), on black and on white, and what follows from it.
 TH_CODE static void fm_widgets(const struct th_state *s, uint8_t page, int all) {
@@ -538,6 +563,7 @@ TH_CODE static void fm_open(const uint8_t *film) { // its picture is in the memo
     fm_copy((uint32_t *)(uintptr_t)FM_PIC(FM_STILL), (const volatile uint16_t *)(const void *)(film + th_u32(film + 16)), TH_PHOTO / 4u);
     fm_unpack(0);
     fm.stale = 1;
+    PA_ST->first = 1;
     fm_all();
 }
 
@@ -547,6 +573,8 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
     const uint8_t *end = 0, *bits = 0, *p = 0;
     uint32_t       frames = th_u16(fm.film + 12), pairs = 0, next = FM_STRIPS, turn = 0;
     struct fm_live live;
+    struct pa_show parts;
+    uint32_t       ground = pa_gather(page, &parts);
     for (; n > 1u; n--) {
         fm_unpack(fm.frame + 1u); // too late for this one: only kept
     }
@@ -566,14 +594,20 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
         if (bits && bits[s >> 3] & bit) {
             p = fm_strip(p, end, s, o, &pairs);
         } else if (to || fm.need[s >> 3] & bit) {
-            fm_copy(o, FM_PIC(FM_FILM) + s * 4u * FM_ROW, FM_STRIP_WORDS);
+            fm_copy(o, FM_PIC(ground) + s * 4u * FM_ROW, FM_STRIP_WORDS);
         } else {
             continue;
         }
         fm.need[s >> 3] &= (uint8_t)~bit;
-        fm_lay(&live, s, o);
+        if (parts.n) {
+            pa_lay(&parts, s, o);
+        }
+        if (live.n) {
+            fm_lay(&live, s, o);
+        }
         for (uint32_t l = 0; l < 4u; l++) {
-            fm_over(4u * s + l, (uint16_t *)(void *)o + l * FM_ROW);
+            const volatile uint32_t *q = FM_OVER + (4u * s + l) * FM_SLOT;
+            fm_over(q, q + FM_SLOT, (uint16_t *)(void *)o + l * FM_ROW);
         }
         if (to) {
             fm_copy((uint32_t *)(uintptr_t)(to + s * 4u * FM_ROW), (const volatile uint16_t *)o, FM_STRIP_WORDS);
@@ -601,16 +635,22 @@ TH_CODE __attribute__((unused)) static void fm_home(const struct th_state *s, ui
     fm_open(fm_of(page));
     fm_widgets(s, page, fm.stale);
     FM_NEED();
+    pa_step(s, page, 0);
     fm_show(page, 0, fm.t, to);
     fm_all(); // the display has not had it
 }
 
 // The display has been refreshed `gone` times, one of us, since the last call. slow: on battery, few pictures are shown (every one is still unpacked).
 TH_CODE static void fm_refresh(const struct th_state *s, uint8_t page, uint32_t gone, uint32_t us, int slow) {
+    fm.sky = pa_value(s, PT_SKY, 0);
     if (!fm.film || fm.film != fm_of(page)) {
         fm_open(fm_of(page));
     }
-    uint32_t rate = fm.film[14], n, t;
+    if (!fm.stale && !fm.inside) {
+        FM_NEED();
+        pa_step(s, page, 0);
+    }
+    uint32_t rate = fm.film[14], n, t, still = th_u16(fm.film + 12) <= 2u, due;
     gone          = gone > 8u ? 1u : gone; // it stood still for a while: go on from there
     us            = us > 16500u && us < 16834u ? 16667u : us; // 60.1 a second counts as 60, or a refresh would be left out now and then
     fm.acc += gone * us * rate;
@@ -626,12 +666,17 @@ TH_CODE static void fm_refresh(const struct th_state *s, uint8_t page, uint32_t 
     } else if (n > 1u) {
         fm.one -= fm.one / 32u; // no time for every picture: try again some time
     }
-    if (slow && fm.tacc < 60000u) {
+    n   = still ? 0u : n; // a picture that stands still
+    due = 0;
+    for (uint32_t i = 0; i < FM_BITS; i++) {
+        due |= fm.need[i];
+    }
+    if (slow && !(still && due) && fm.tacc < 60000u) {
         return;
     }
     fm.acc -= n * 1000000u < fm.acc ? n * 1000000u : fm.acc;
     t = fm.tacc * FM_TICKS / 1000u; // in thousandths
-    if (!n) { // only the dots would move: is there time for that between two pictures?
+    if (!n && !due) { // only the dots would move: is there time for that between two pictures?
         uint32_t turns = (1000000u + rate * us / 2u) / (rate * us);
         if (slow || fm.inside || !turns || (fm.work + (turns - 1u) * fm.dots) * 10u > turns * us * 9u / 10u) {
             fm.dots -= fm.dots / 32u; // it may have been one long step: try again some time
@@ -643,6 +688,8 @@ TH_CODE static void fm_refresh(const struct th_state *s, uint8_t page, uint32_t 
     fm.was_new = fm.stale ? 2u : n != 0; // 2: does not say how long a step takes
     if (fm.stale) {
         fm_widgets(s, page, 1);
+        FM_NEED();
+        pa_step(s, page, 1);
     }
     FM_NEED();
     fm_show(page, n, fm.t + t / 1000u, 0);

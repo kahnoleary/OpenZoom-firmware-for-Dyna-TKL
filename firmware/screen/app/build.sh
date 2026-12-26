@@ -13,7 +13,8 @@ if [ -n "$PERF" ]; then
     OUT=screen_perf_local
 fi
 if [ -n "$MENU" ]; then
-    # MENU=1 BLE=1: the test build of the page menu (menu.h, docs/ux-screen-menus.md), written to screen_menu_local.bin; not for a release yet.
+    # MENU=1 BLE=1: the firmware of the releases since v1.1.0, with the page menu, its looks, films and updates while it runs (menu.h, film.h, fwup.h),
+    # written to screen_menu_local.bin (OUT=name for another name).
     [ -n "$BLE" ] && [ -z "$PERF" ] || { echo "MENU=1 needs BLE=1 and no PERF" >&2; exit 1; }
     PERF_FLAGS="-DOZ_MENU -DOZ_FWUP" # and a new firmware sent while this one runs (fwup.h)
     OUT=${OUT:-screen_menu_local}
@@ -23,7 +24,7 @@ OUT=${OUT:-screen_ble}
 if [ -n "$BLE" ]; then
     # Command 0x7E, into the boot ROM without cutting the power (to_rom.h); ROMUPD=no leaves it out.
     [ "$ROMUPD" = no ] || PERF_FLAGS="$PERF_FLAGS -DOZ_ROMUPD"
-    # BLE=1: the firmware of the releases, with the Bluetooth radio and the fast flash (docs/screen-bluetooth.md 8.13). It holds no key (the PC makes one
+    # BLE=1 alone: the firmware of v1.0.0, with the Bluetooth radio and the fast flash (docs/screen-bluetooth.md 8.13). It holds no key (the PC makes one
     # when it is paired) and no radio words: their block is empty, and the PC app fills it from the user's own module or backup when it writes the image.
     # The build below it is the older, smaller one without both.
     $CC -mcpu=cortex-m3 -mthumb -Os -Wall -Wextra -Werror -ffreestanding -nostdlib -fno-common -ffunction-sections -fdata-sections -DBLE $PERF_FLAGS -DOZ_MTU=247u -DOZL_MSG=512u $LINK_FLAGS -T screen_ble.ld -o $OUT.elf screen.c

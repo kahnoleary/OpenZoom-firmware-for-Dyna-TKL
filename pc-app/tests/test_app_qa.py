@@ -266,7 +266,7 @@ def _window(qapp, body):
     backend = Backend()
     eng.rootContext().setContextProperty("backend", backend)
     eng.addImportPath(QML)
-    src = ('import QtQuick\nimport QtQuick.Window\nimport "%s"\nWindow { id: win; width: 500; height: 200; visible: true\n%s\n}'
+    src = ('import QtQuick\nimport QtQuick.Window\nimport "%s/bench"\nWindow { id: win; width: 500; height: 200; visible: true\n%s\n}'
            % (QUrl.fromLocalFile(QML).toString(), body)).encode()
     comp = QQmlComponent(eng)
     comp.setData(src, QUrl("file:///qa.qml"))
@@ -296,15 +296,17 @@ def _click(qapp, w, x, y):
 
 def test_switch_shows_a_refused_change_and_keeps_following_its_value(qapp):
     eng, w, _ = _window(qapp, '''property bool on: false; property bool accept: true
-        Toggle { objectName: "t"; x: 10; y: 10; width: 50; height: 28; checked: win.on; onToggled: (v) => { if (win.accept) win.on = v } }''')
-    t = w.findChild(__import__("PySide6.QtCore", fromlist=["QObject"]).QObject, "t")
-    _click(qapp, w, 35, 24)
+        LineFlip { objectName: "t"; width: 300; text: "A setting"; on: win.on; onToggled: (v) => { if (win.accept) win.on = v } }''')
+    t = [o for o in _items(w.contentItem()) if o.metaObject().className().startswith("Flip")][0]
+    at = t.mapToScene(t.boundingRect().center()).toPoint()
+    _click(qapp, w, at.x(), at.y())
     assert w.property("on") is True and t.property("checked") is True
     w.setProperty("on", False)                            # changed elsewhere (settings reset): the switch follows
     _pump(qapp, 0.05)
     assert t.property("checked") is False                 # before: stayed on, the click had cut the binding
     w.setProperty("accept", False)
-    _click(qapp, w, 35, 24)
+    _click(qapp, w, at.x(), at.y())
+    _pump(qapp, 0.05)
     assert t.property("checked") is False                 # refused (e.g. Windows did not allow the startup entry): stays off
     w.close()
 
@@ -312,9 +314,11 @@ def test_switch_shows_a_refused_change_and_keeps_following_its_value(qapp):
 def test_tab_strip_follows_a_tab_opened_elsewhere(qapp):
     from PySide6.QtCore import QObject
     eng, w, _ = _window(qapp, '''property int cur: 0
-        Segmented { objectName: "s"; x: 0; y: 0; model: ["One", "Two", "Three"]; current: win.cur; onPicked: (i) => win.cur = i }''')
+        Tabs { objectName: "s"; model: ["One", "Two", "Three"]; current: win.cur; onPicked: (i) => win.cur = i }''')
     s = w.findChild(QObject, "s")
-    _click(qapp, w, 4 + 60 + 20, 20)                      # the second tab
+    second = [o for o in _items(s) if o.property("text") == "Two"][0]
+    at = second.mapToScene(second.boundingRect().center()).toPoint()
+    _click(qapp, w, at.x(), at.y())
     assert w.property("cur") == 1 and s.property("current") == 1
     w.setProperty("cur", 2)                               # another page opens a tab (kbd.wantTab)
     _pump(qapp, 0.05)
@@ -325,15 +329,15 @@ def test_tab_strip_follows_a_tab_opened_elsewhere(qapp):
 def test_number_field_follows_its_value_and_shows_a_refused_edit_back(qapp):
     from PySide6.QtCore import QObject
     eng, w, _ = _window(qapp, '''property int val: 5; property bool accept: true
-        SpinField { objectName: "f"; x: 0; y: 0; width: 120; from: 0; to: 10; value: win.val; onEdited: (v) => { if (win.accept) win.val = v } }''')
+        Num { objectName: "f"; from: 0; to: 10; value: win.val; onEdited: (v) => { if (win.accept) win.val = v } }''')
     f = w.findChild(QObject, "f")
-    _click(qapp, w, 120 - 16, 18)                         # +
+    _click(qapp, w, 74 + 15, 18)                          # +
     assert w.property("val") == 6 and f.property("value") == 6
     w.setProperty("val", 2)                               # a preset was chosen
     _pump(qapp, 0.05)
     assert f.property("value") == 2                       # before: kept 6
     w.setProperty("accept", False)
-    _click(qapp, w, 120 - 16, 18)
+    _click(qapp, w, 74 + 15, 18)
     assert f.property("value") == 2
     w.close()
 
@@ -342,8 +346,8 @@ def test_slider_follows_its_value_after_a_drag(qapp):
     from PySide6.QtCore import QObject, QPoint, Qt
     from PySide6.QtTest import QTest
     eng, w, _ = _window(qapp, '''property real val: 10
-        LabeledSlider { objectName: "l"; x: 0; y: 0; from: 0; to: 255; value: win.val; onMoved: (v) => win.val = v }''')
-    gs = [o for o in w.findChildren(QObject) if o.property("dragValue") is not None][0]
+        LineSlide { objectName: "l"; width: 460; from: 0; to: 255; value: win.val; onMoved: (v) => win.val = v }''')
+    gs = [o for o in _items(w.contentItem()) if o.metaObject().className().startswith("Slide")][0]
     at = gs.mapToScene(gs.boundingRect().center()).toPoint() + QPoint(int(gs.property("width") * 0.25), 0)
     QTest.mousePress(w, Qt.LeftButton, Qt.NoModifier, at)
     QTest.mouseRelease(w, Qt.LeftButton, Qt.NoModifier, at)
@@ -351,7 +355,7 @@ def test_slider_follows_its_value_after_a_drag(qapp):
     assert 150 < w.property("val") < 220
     w.setProperty("val", 0)                               # read back from the keyboard
     _pump(qapp, 0.05)
-    assert gs.property("pos") == 0                        # before: the knob stayed where it was dragged
+    assert gs.property("value") == 0                       # before: the knob stayed where it was dragged
     w.close()
 
 
@@ -365,7 +369,7 @@ def _items(root):
 
 
 def _main_window(qapp, monkeypatch):
-    """The whole window (Main.qml) with every bridge, nothing started; -> (engine, win, themeBridge, services, keyboard)."""
+    """The whole window with every bridge, nothing started; -> (engine, win, themeBridge, services, keyboard)."""
     from PySide6.QtCore import QUrl
     from PySide6.QtQml import QQmlApplicationEngine
     from openzoom_qt.backend import Backend
@@ -403,7 +407,11 @@ def _main_window(qapp, monkeypatch):
     ctx.setContextProperty("services", sv)
     ctx.setContextProperty("shell", Shell(qapp, sv))
     engine.addImportPath(QML)
-    engine.load(QUrl.fromLocalFile(os.path.join(QML, "Main.qml")))
+    from openzoom_qt.main import register_bench
+    kb.board = register_bench(qapp, engine, kb)
+    from openzoom_qt.backdrop import BackdropProvider
+    engine.addImageProvider("backdrop", BackdropProvider())
+    engine.load(QUrl.fromLocalFile(os.path.join(QML, "bench", "Bench.qml")))
     return engine, engine.rootObjects()[0], tb, sv, kb
 
 
@@ -438,7 +446,7 @@ def test_screen_brightness_slider_sends_the_dragged_level(qapp, monkeypatch):
     _pump(qapp, 0.6)
     items = _items(win.contentItem())                     # the pages are in the item tree (a Loader's page is not a QObject child)
     level = [o for o in items if o.objectName() == "screenLevel"][0]
-    gs = [o for o in _items(level) if o.property("dragValue") is not None][0]
+    gs = [o for o in _items(level) if o.metaObject().className().startswith("Slide")][0]
     p = gs.mapToItem(win.contentItem(), gs.property("width") * 0.25, gs.property("height") / 2)
     QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
     QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
@@ -447,7 +455,7 @@ def test_screen_brightness_slider_sends_the_dragged_level(qapp, monkeypatch):
     _close_main_window(qapp, engine, win, tb, sv, kb)
 
 
-def test_the_playing_preview_stops_on_another_page_and_while_the_window_is_hidden(qapp, monkeypatch):
+def test_the_playing_preview_stops_while_the_window_is_hidden(qapp, monkeypatch):
     """The preview animation used to be drawn twice a second while the app sat in the tray (about 8 % CPU)."""
     engine, win, tb, sv, kb = _main_window(qapp, monkeypatch)
     win.show()
@@ -460,12 +468,6 @@ def test_the_playing_preview_stops_on_another_page_and_while_the_window_is_hidde
     assert not tb._play_t.isActive() and tb.playing
     win.show()
     _pump(qapp, 0.3)
-    assert tb._play_t.isActive()
-    kb.nav.go("gif")                            # another page
-    _pump(qapp, 0.6)
-    assert not tb._play_t.isActive()
-    kb.nav.go("theme")
-    _pump(qapp, 0.6)
     assert tb._play_t.isActive()
     tb.setPlaying(False)
     _close_main_window(qapp, engine, win, tb, sv, kb)
@@ -504,14 +506,15 @@ def test_keymap_layer_goes_back_to_0_when_the_keyboard_has_fewer_layers(qapp, mo
     engine, win, tb, sv, kb = _main_window(qapp, monkeypatch)
     kb.nav.go("keymap")
     _pump(qapp, 0.4)
-    page = [o for o in _items(win.contentItem()) if o.objectName() == "keymapPage"][0]
+    board = kb.board
     kb.layers = 4
-    page.setProperty("lyr", 3)
+    kb.dataChanged.emit()
+    board.layer = 3
     kb.dataChanged.emit()
     _pump(qapp, 0.1)
-    assert page.property("lyr") == 3
+    assert board.layer == 3
     kb.layers = 2
     kb.dataChanged.emit()
     _pump(qapp, 0.1)
-    assert page.property("lyr") == 0
+    assert board.layer == 0
     _close_main_window(qapp, engine, win, tb, sv, kb)

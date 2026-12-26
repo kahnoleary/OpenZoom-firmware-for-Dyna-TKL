@@ -289,14 +289,17 @@ def test_updates_and_recovery_pages_follow_the_stages(app, window):
     shown = lambda name: any(o.objectName() == name and o.isVisible() for o in walk(win.contentItem()))
     texts = lambda: " ".join(str(o.property("text")) for o in walk(win.contentItem()) if o.isVisible() and o.property("text"))
     backend.nav.go("updates")
-    pump(app, seconds=0.3)
+    pump(app, lambda: shown("kbCheck"))
     assert shown("kbCheck") and not shown("kbFlash")
     ub._set("kb", stage="ready", tag="v9.9", digest="ab" * 32, file=U.BIN_NAME, text="Downloaded and checked v9.9.")
+    pump(app, lambda: shown("kbFlash"))
+    assert shown("kbFlash")
     ub._set("sc", stage="writing", step=1, frac=0.1, text="Reading the firmware on the module")
-    pump(app, seconds=0.3)
-    assert shown("kbFlash") and "Cancel the write" in texts()
+    pump(app, lambda: "Cancel the write" in texts())
+    assert "Cancel the write" in texts()                           # the page opens the screen's part by itself
     backend.nav.go("recovery")
-    pump(app, seconds=0.3)
+    pump(app, lambda: shown("dfu"))
+    pump(app, seconds=0.5)                                         # the page before has gone
     assert "Cancel the write" not in texts()                       # started on the other page
     ub._set("sc", stage="restorepick", step=-1, text="")
     pump(app, seconds=0.3)

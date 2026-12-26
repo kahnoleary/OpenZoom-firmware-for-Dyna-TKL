@@ -1,5 +1,5 @@
 """Quit confirmation of the GPU interface while the screen firmware is being written (openzoom_qt/shell.py, qml/ConfirmDialog.qml,
-qml/Main.qml). Everything is faked: no keyboard, no screen, no network, and the settings folder is a temporary one."""
+qml/bench/Bench.qml). Everything is faked: no keyboard, no screen, no network, and the settings folder is a temporary one."""
 import os
 import sys
 import time
@@ -91,7 +91,11 @@ def env(app, tmp_path, monkeypatch):
     shell.updater = updater
     ctx.setContextProperty("shell", shell)
     engine.addImportPath(QML)
-    engine.load(QUrl.fromLocalFile(os.path.join(QML, "Main.qml")))
+    from openzoom_qt.main import register_bench
+    register_bench(app, engine, kbdb)
+    from openzoom_qt.backdrop import BackdropProvider
+    engine.addImageProvider("backdrop", BackdropProvider())
+    engine.load(QUrl.fromLocalFile(os.path.join(QML, "bench", "Bench.qml")))
     assert engine.rootObjects(), warnings
     win = engine.rootObjects()[0]
     shell.win = win
@@ -114,13 +118,15 @@ def QObject_type():
 
 
 def find_dialog(win):
-    # ConfirmDialog is the only item that has a riskBtn child
-    btn = win.findChild(QObject_type(), "riskBtn")
-    assert btn is not None
-    d = btn
-    while d is not None and d.property("riskText") is None:
-        d = d.parent()
-    return d
+    return next(o for o in win.findChildren(QObject_type()) if o.property("title") == "Quit while writing?")
+
+
+def answer(win, name):
+    def walk(o):
+        yield o
+        for c in o.childItems():
+            yield from walk(c)
+    return next(o for o in walk(find_dialog(win).property("contentItem")) if o.objectName() == name)
 
 
 def test_closing_the_window_while_idle_quits_straight_away(app, env):
@@ -137,9 +143,9 @@ def test_closing_while_writing_asks_and_keep_writing_is_the_default(app, env):
     pump(app, 0.2)
     dlg = find_dialog(win)
     assert dlg.property("visible") is True
-    assert dlg.property("message") == updater.closeWarning
+    assert dlg.property("text") == updater.closeWarning
     assert fake.quits == 0
-    safe = win.findChild(QObject_type(), "safeBtn")
+    safe = answer(win, "askNo")
     assert safe.property("activeFocus") is True               # the safe answer has the focus
     QTest.keyClick(win, Qt.Key_Return)                        # Enter = keep writing
     pump(app, 0.1)
@@ -165,9 +171,9 @@ def test_stop_and_close_shuts_the_updater_down_and_quits(app, env):
     updater._sc["stage"] = "writing"
     win.close()
     pump(app, 0.1)
-    QTest.keyClick(win, Qt.Key_Left)                          # move focus to "Stop and close"
+    QTest.keyClick(win, Qt.Key_Tab)                           # move focus to "Stop and close"
     pump(app, 0.05)
-    assert win.findChild(QObject_type(), "riskBtn").property("activeFocus") is True
+    assert answer(win, "askYes").property("activeFocus") is True
     QTest.keyClick(win, Qt.Key_Return)
     pump(app, 0.2)
     assert updater._sc_cancel.is_set()                        # updater.shutdown() ran: the write was told to stop

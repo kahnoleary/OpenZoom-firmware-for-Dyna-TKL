@@ -4,6 +4,7 @@ import QtQuick.Templates as C
 // A short list of places that are needed rarely; it grows out of the word that opens it.
 C.Popup {
     id: p
+    closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent
     property int section: 4
     readonly property var pages: nav.sections[section].pages
     width: 220; height: pages.length * 34 + 12; padding: 6; focus: true; transformOrigin: C.Popup.TopRight      // (a Popup of the templates has no height of its own)

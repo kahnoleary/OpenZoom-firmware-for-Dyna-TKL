@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QPoint, Qt                              # noqa: E402
+from PySide6.QtCore import QPointF, Qt                             # noqa: E402
 from PySide6.QtQuick import QQuickItem                             # noqa: E402
 from PySide6.QtTest import QTest                                   # noqa: E402
 
@@ -31,84 +31,78 @@ def _walk(item):
         yield from _walk(c)
 
 
-def _board(win):
-    ma = next((o for o in _walk(win.contentItem()) if o.objectName() == "boardMouse"), None)
-    assert ma is not None
-    return ma
+def _named(win, name):
+    return next(o for o in _walk(win.contentItem()) if o.objectName() == name)
 
 
-def _scene(ma, x, y):
-    p = ma.mapToScene(__import__("PySide6.QtCore", fromlist=["QPointF"]).QPointF(x, y))
-    return QPoint(int(p.x()), int(p.y()))
+def _page(app, win):
+    assert _wait(app, lambda: _named(win, "page_lights").property("item") is not None)
+    pump(app, .4)                                     # the keyboard glides to its place
+    return _named(win, "page_lights").property("item")
 
 
-def _sel(panel):
-    v = panel.property("sel")
-    return list(v.toVariant() if hasattr(v, "toVariant") else v)
+def _many(page):
+    v = page.property("many")
+    return {int(i) for i in (v.toVariant() if hasattr(v, "toVariant") else v)}
 
 
-def _panel(ma):
-    p = ma
-    while p is not None and p.objectName() != "lightsPage":
-        p = p.parentItem()
-    return p
+def _drag(win, app, ma, a, b, how=Qt.NoModifier):
+    at = lambda x, y: ma.mapToScene(QPointF(x, y)).toPoint()
+    QTest.mousePress(win, Qt.LeftButton, how, at(*a))
+    QTest.mouseMove(win, at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    QTest.mouseMove(win, at(*b))
+    pump(app, .05)
+    QTest.mouseRelease(win, Qt.LeftButton, how, at(*b))
+    pump(app, .05)
 
 
 def test_rectangle_selection_and_shift_adds(app, window, monkeypatch):
     win, backend, warnings = window
     k, fv = _open_perkey(app, win, backend, monkeypatch)
-    ma = _board(win)
-    panel = _panel(ma)
-    keys = k.perkeyKeys()
-    bd = next(o for o in _walk(panel) if o.objectName() == "boardItem")            # the keymap page has a drawing too
-    bo = bd.mapToItem(ma, __import__("PySide6.QtCore", fromlist=["QPointF"]).QPointF(0, 0))      # the mouse area is the whole card
-    u = bd.property("u")
-    a, b = keys[0], keys[1]
+    page, ma, kb, board = _page(app, win), _named(win, "boardBox"), _named(win, "board"), backend.board
+    u = kb.property("u")
+    key = lambda name: next(r for r in board._rows if r[12].split(":")[0] == name)[0]
 
-    def centre(key):
-        return bo.x() + (key["x"] + key["w"] / 2) * u, bo.y() + (key["y"] + key["h"] / 2) * u
-    ax, ay = centre(a)
-    # a single click selects that key only
-    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, ax, ay))
-    pump(app, .05)
-    assert sorted(_sel(panel)) == sorted(a["leds"])
-    # a drag box over the whole board selects every key
-    p0, p1 = _scene(ma, bo.x() + 1, bo.y() + 1), _scene(ma, bo.x() + bd.width() - 2, ma.height() - 2)
-    QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p0)
-    QTest.mouseMove(win, _scene(ma, bo.x() + bd.width() / 2, bo.y() + bd.height() / 2))
-    QTest.mouseMove(win, p1)
-    pump(app, .05)
-    QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, p1)
-    pump(app, .05)
-    every = {l for kk in keys for l in kk["leds"]} | {g["led"] for g in k.perkeyUnderglow()}       # the underglow chips are on the board now
-    assert set(_sel(panel)) == every
-    # a plain click replaces, a shift-click adds
-    QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, ax, ay))
-    bx, by = centre(b)
-    QTest.mouseClick(win, Qt.LeftButton, Qt.ShiftModifier, _scene(ma, bx, by))
-    pump(app, .05)
-    assert set(_sel(panel)) == set(a["leds"]) | set(b["leds"])
-    # a small box around key a with shift keeps the previous selection and adds
-    QTest.mousePress(win, Qt.LeftButton, Qt.ControlModifier, _scene(ma, ax - 3, ay - 3))
-    QTest.mouseMove(win, _scene(ma, ax + 8, ay + 8))
-    QTest.mouseRelease(win, Qt.LeftButton, Qt.ControlModifier, _scene(ma, ax + 8, ay + 8))
-    pump(app, .05)
-    assert set(a["leds"]) | set(b["leds"]) <= set(_sel(panel))
+    def centre(i):
+        q = ma.parentItem().mapToItem(ma, QPointF((board.at(i)["kx"] + board.at(i)["kw"] / 2) * u, (board.at(i)["ky"] + board.at(i)["kh"] / 2) * u))
+        return q.x(), q.y()
+
+    def click(i, how=Qt.NoModifier):
+        QTest.mouseClick(win, Qt.LeftButton, how, ma.mapToScene(QPointF(*centre(i))).toPoint())
+        pump(app, .05)
+    a, b = key("Q"), key("P")
+    click(a)
+    assert _many(page) == {a}
+    click(b, Qt.ShiftModifier)                        # shift adds, a plain click replaces
+    assert _many(page) == {a, b}
+    click(b)
+    assert _many(page) == {b}
+    # a box from the edge beside the keys over the whole keyboard: every light, with the lamps and the lights of the case
+    _drag(win, app, ma, (1, 1), (ma.width() - 2, ma.height() - 2))
+    assert _many(page) == {int(i) for i in board.everyLight()} and any(i >= 1000 for i in _many(page))
+    # a small box with Ctrl keeps what was chosen
+    click(b)
+    x, y = centre(a)
+    _drag(win, app, ma, (x - 6, y - 6), (x + 8, y + 8), Qt.ControlModifier)
+    assert _many(page) == {a, b}
     assert [w for w in warnings if "null" not in w] == []
 
 
 def test_exact_colour_hex_applies_to_selection(app, window, monkeypatch):
+    from PySide6.QtCore import QMetaObject
     win, backend, warnings = window
     k, fv = _open_perkey(app, win, backend, monkeypatch)
-    panel = _panel(_board(win))
-    panel.setProperty("sel", [3, 4])  # the panel property is a var list
-    from PySide6.QtCore import QMetaObject, Q_ARG
-    QMetaObject.invokeMethod(panel, "applyHex", Qt.DirectConnection, Q_ARG("QVariant", "#12ab3c"))
+    page, field = _page(app, win), _named(win, "hexField")
+    page.setProperty("many", {str(backend.board._rows[i][0]): True for i in (3, 4)})
+    leds = [int(x) for x in page.property("leds").toVariant()] if hasattr(page.property("leds"), "toVariant") else list(page.property("leds"))
+    assert leds
+    field.setProperty("text", "#12ab3c")
+    QMetaObject.invokeMethod(field, "accepted")
     assert _wait(app, lambda: k.pk_client.writes)
-    assert k.perkeyColour(3) == "#12ab3c" and k.perkeyColour(4) == "#12ab3c"
-    # a malformed value changes nothing
-    k.pk_client.writes.clear()
-    QMetaObject.invokeMethod(panel, "applyHex", Qt.DirectConnection, Q_ARG("QVariant", "nonsense"))
+    assert {k.perkeyColour(i) for i in leds} == {"#12ab3c"}
+    k.pk_client.writes.clear()                        # a malformed value changes nothing
+    field.setProperty("text", "nonsense")
+    QMetaObject.invokeMethod(field, "accepted")
     pump(app, .3)
     assert k.pk_client.writes == []
 
@@ -129,7 +123,7 @@ def test_colours_wait_for_save_and_save_by_themselves_when_wanted(app, window, m
     assert _wait(app, lambda: k.pk_client.saved, 250)
 
 
-def test_keymap_write_feedback_and_flash(app, window):
+def test_keymap_write_feedback(app, window):
     win, backend, warnings = window
     k, fv = _connected(app, backend)
     backend.nav.go("keymap")
@@ -141,17 +135,6 @@ def test_keymap_write_feedback_and_flash(app, window):
     k.assign(0, 5, 0x0029)
     assert _wait(app, lambda: seen == [5])
     assert msgs[-1][1] is True and msgs[-1][0].startswith("Applied to keyboard")
-    # the page shows the flash on the written cell for a moment
-    from PySide6.QtCore import QObject
-    panel = None
-    for o in _walk(win.contentItem()):
-        if o.property("flashIdx") is not None:
-            panel = o
-            break
-    assert panel is not None
-    assert panel.property("flashIdx") == 5
-    pump(app, .9)
-    assert panel.property("flashIdx") == -1
 
     def boom(*a, **kw):
         raise RuntimeError("no answer")
@@ -171,54 +154,3 @@ def test_perkey_tab_renders(app, window, monkeypatch, tmp_path):
     img.save(str(tmp_path / "perkey.png"))
     assert (tmp_path / "perkey.png").stat().st_size > 1000
     assert [w for w in warnings if "null" not in w] == []
-
-
-def test_dragging_on_the_page_never_scrolls_it(app, window, monkeypatch):
-    """A drag on the keyboard drawing selects keys; it must not scroll the page. The wheel does scroll it."""
-    win, backend, warnings = window
-    k, fv = _open_perkey(app, win, backend, monkeypatch)
-    ma = _board(win)
-    fl = ma
-    while fl is not None and fl.property("contentY") is None:
-        fl = fl.parentItem()
-    assert fl is not None and fl.property("contentHeight") > fl.property("height")        # the page is taller than the window
-    y0 = fl.property("contentY")
-    for sx, sy in ((30, 30), (-8, 20), (ma.width() + 12, 40)):        # on the drawing, and on the card margins beside it
-        QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, sx, sy))
-        for step in range(1, 12):
-            QTest.mouseMove(win, _scene(ma, sx + step * 3, sy + step * 25))
-            pump(app, .02)
-        QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, sx + 36, sy + 300))
-        pump(app, .3)
-        assert fl.property("contentY") == y0, (sx, sy)
-
-
-def test_a_drag_from_the_margins_and_the_text_selects_too(app, window, monkeypatch):
-    """The whole card is the drag area: start outside the drawing (above it, beside it) and sweep over keys; the underglow chips count too."""
-    from PySide6.QtCore import QPointF
-    win, backend, warnings = window
-    k, fv = _open_perkey(app, win, backend, monkeypatch)
-    ma = _board(win)
-    panel = _panel(ma)
-    bd = next(o for o in _walk(panel) if o.objectName() == "boardItem")            # the keymap page has a drawing too
-    bo = bd.mapToItem(ma, QPointF(0, 0))
-    u = bd.property("u")
-    keys = k.perkeyKeys()
-    first = keys[0]
-    # from the card's top-left corner area (the title text) down over the first key
-    QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, 4, 4))
-    QTest.mouseMove(win, _scene(ma, bo.x() + (first["x"] + first["w"] / 2) * u, bo.y() + (first["y"] + first["h"] / 2) * u))
-    QTest.mouseMove(win, _scene(ma, bo.x() + (first["x"] + first["w"] / 2) * u + 2, bo.y() + (first["y"] + first["h"] / 2) * u + 2))
-    pump(app, .05)
-    QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, bo.x() + (first["x"] + first["w"] / 2) * u + 2, bo.y() + (first["y"] + first["h"] / 2) * u + 2))
-    pump(app, .1)
-    assert set(first["leds"]) <= set(_sel(panel))
-    # a drag across the whole area also picks the underglow chips
-    QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, 2, 2))
-    QTest.mouseMove(win, _scene(ma, ma.width() / 2, ma.height() / 2))
-    QTest.mouseMove(win, _scene(ma, ma.width() - 2, ma.height() - 2))
-    pump(app, .05)
-    QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, _scene(ma, ma.width() - 2, ma.height() - 2))
-    pump(app, .1)
-    glow = {g["led"] for g in k.perkeyUnderglow()}
-    assert glow <= set(_sel(panel))

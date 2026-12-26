@@ -77,3 +77,6 @@ damaged films do no harm.
 ## How the screen plays it
 Pictures and text are never drawn on the display itself. A strip is unpacked in the fast memory, the snow and the text are laid over it, and it is
 sent while the next one is made, just behind the line the display is showing, so nothing tears. Text is drawn only when it changes.
+
+A theme can have several films that take turns with the weather, and [live parts](screen-parts.md) over them. A film of one or two pictures is a
+still picture: nothing is drawn while nothing changes.

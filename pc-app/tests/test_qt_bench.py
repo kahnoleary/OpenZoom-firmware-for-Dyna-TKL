@@ -76,10 +76,10 @@ be.setProperty("pane", "shape"); rest(.5)
 flips = [o for o in walk(be) if o.metaObject().className().startswith("Flip")]
 out["knobs in place"] = [round(kn.x(), 1) for f in flips for kn in [n for n in walk(f) if n.width() == 18 and n.height() == 18][:1]]
 out["ends"] = [bool(f.property("checked")) for f in flips]
-rest(.2); n = t.revision; rest(.4); out["preview moves"] = [t.playing, t.revision - n > 3]; w.showMinimized(); rest(.2); n = t.revision; rest(.4); out["preview minimised"] = t.revision - n
-w.showNormal(); rest(.4); out["preview back"] = t.revision - n > 0; w.hide(); rest(.2); n = t.revision; rest(.3); out["preview in the tray"] = t.revision - n; w.show(); rest(.2)
+was = t.preset; t.applyPreset("Synthwave"); rest(.8); n = t.revision; rest(.6); out["preview moves"] = [t.playing, t.revision - n > 3]; w.showMinimized(); rest(.2); n = t.revision; rest(.4); out["preview minimised"] = t.revision - n
+w.showNormal(); rest(.4); out["preview back"] = t.revision - n > 0; w.hide(); rest(.2); n = t.revision; rest(.3); out["preview in the tray"] = t.revision - n; w.show(); t.applyPreset(was); rest(.5); n = t.revision; rest(.4); out["same picture again"] = t.revision - n; rest(.2)
 nav.go("lights"); board.calm = True; board.linkChanged.emit(); rest(.5); out["effects"] = {}       # Windows asks for calm: the lights show the keyboard and move all the same
-ground = lambda: [(round(o.opacity(), 2), round(o.x(), 1), round(o.y(), 1), o.property("color").name() if o.property("color") else "") for l in walk(kb) if l.metaObject().className().startswith("KeyLight") for o in walk(l) if o.isVisible() and o.width() > 0 and o.opacity() > 0.02 and o is not l]
+ground = lambda: [(round(o.opacity(), 2), round(o.x(), 1), round(o.y(), 1), o.property("color").name() if o.property("color") else "", o.property("source").toString() if o.property("source") else "") for l in walk(kb) if l.metaObject().className().startswith("KeyLight") for o in walk(l) if o.isVisible() and o.width() > 0 and o.opacity() > 0.02 and o is not l]
 for n in range(13):
     k.setRgb("effect", n); k.setRgb("speed", 200); rest(.25); one = ground(); rest(.4); out["effects"][str(n)] = [len(one) > 0, ground() != one]
 board.calm = False; board.linkChanged.emit(); k.setRgb("effect", 1); rest(.1)
@@ -140,6 +140,7 @@ def test_three_lamps_tell_what_goes_on(out):
 
 def test_preview_moves_only_while_the_window_is_seen(out):
     assert out["preview moves"] == [True, True] and out["preview minimised"] == 0 and out["preview back"] and out["preview in the tray"] == 0
+    assert out["same picture again"] <= 1                         # a theme that stands still: only the clock, once a second, redraws the window
 
 
 def test_every_light_effect_shows_and_moves(out):

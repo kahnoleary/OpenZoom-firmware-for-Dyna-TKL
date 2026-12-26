@@ -159,6 +159,9 @@ TH_CODE static void mn_blur(void);
 #define MN_FILM() 0
 #define MN_FILM_HOME() ((void)0)
 #endif
+#ifndef MN_FILM_BUSY // something on it moves just now, or it is about to be drawn anew: not a moment to take its picture
+#define MN_FILM_BUSY() 0
+#endif
 TH_CODE static void mn_take_home(void) {
     if (MN_FILM()) {
         MN_FILM_HOME();
@@ -1059,7 +1062,9 @@ TH_CODE static void mn_page_rests(int moves, uint32_t drawn) {
         if (mn_have_home == 1u) {
             mn_have_home = 2;
             mn_to(SN_OFF, 0);
-        } else if (!mn_have_home && MN_NOW - drawn >= MN_SETTLE_MS) {
+        } else if (!mn_have_home && (MN_FILM_BUSY() || MN_NOW - drawn < MN_SETTLE_MS)) {
+            // not yet
+        } else if (!mn_have_home) {
             mn_take_home();
             mn_have_home = 2;
         } else if (mn_have_home && !mn_have_blur) {

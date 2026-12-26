@@ -1089,7 +1089,7 @@ class ThemeBridge(QObject):
     @Slot(object)
     def _show(self, got):
         self._due = None
-        if got[1] is not None and got[0] is self._shot and self._playing:       # not a picture of what was changed meanwhile
+        if got[1] is not None and got[0] is self._shot and self._playing and got[1] != self.image:       # not a picture of what was changed meanwhile, nor the same again
             self.image = got[1]
             self._rev += 1
             self.frameChanged.emit()

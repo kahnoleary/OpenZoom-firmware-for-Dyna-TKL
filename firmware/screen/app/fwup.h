@@ -7,6 +7,10 @@
 // The first 4 KB hold the header, the entry and fwu_copy itself, and come last. So when the power goes during the copy, the old first 4 KB still start:
 // the entry sees the go mark and copies on. Only while those 4 KB themselves are written (about 0.1 s) a power cut leaves nothing to start; then the boot
 // ROM waits for the keyboard, as it does in every update the older way.
+// To send less, the PC can ask for the sums of the firmware that runs, in pieces of 256 bytes (0x63 n = 13), and have the parts of the new one that
+// are in it already, wherever they lie, copied from there (0x63 n = 14) between the chunks it sends. Step 1 ends with the checksum over all of it as
+// before, so a part that was not what the PC took it for ends the upload, and nothing of it is ever installed. Steps 2 and 3 do not change.
+//
 // The go mark is the sum of the first 4 KB that did the marking: a mark left over from another firmware is never acted on.
 //
 // Included by oza_upload.h (OZ_FWUP), which has the addresses. Before it: FWU_BUF (4 KB of RAM), FWU_OPEN() (flash to be written from RAM code), FWU_RESET().
@@ -18,6 +22,9 @@
 #define FWU_MIN 0x30000UL
 #ifndef FWU_CODE
 #define FWU_CODE __attribute__((noinline))
+#endif
+#ifndef FWU_WRITE
+#define FWU_WRITE(offset, n, buf) FL_WRITE((offset), (n), (buf))
 #endif
 #ifndef FWU_BOOT
 #define FWU_BOOT static
@@ -50,7 +57,7 @@ FWU_CODE static void fwu_copy(uint32_t size, fwu_tick_fn tick) {
             FL_ERASE(at, 0x1000u);
             for (uint32_t o = 1024u; o;) { // from the end as well: the header, which makes the ROM start it, is the last 256 bytes of all
                 o -= 64u;
-                FL_WRITE(at + 4u * o, 256u, (const uint8_t *)(buf + o));
+                FWU_WRITE(at + 4u * o, 256u, (const uint8_t *)(buf + o));
             }
         }
         if (tick) {
@@ -123,5 +130,78 @@ FWU_COLD static uint8_t fwu_which(const uint8_t *p, uint32_t n, uint32_t *value)
         crc = crc32_add(crc, none, 16u);
     }
     *value = ~crc32_add(crc, FL_PTR(FWU_WORDS + 256u), size - FWU_WORDS - 256u);
+    return UP_OK;
+}
+
+#define FWU_PIECE 256u
+#define FWU_SUMS 20u // in one answer: 91 bytes, 4 reports of the keyboard, which it can queue without waiting for the PC
+
+// n bytes of the firmware that runs, its radio words as empty: neither the sums nor the copy give them away.
+FWU_COLD static void fwu_running(uint8_t *to, uint32_t from, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++, from++) {
+        to[i] = from - FWU_WORDS < 256u ? 0xFFu : *FL_PTR(from);
+    }
+}
+
+// 0x63 00 0D first(2) count: the CRC-32 of each of these pieces of the firmware that runs, behind the usual answer.
+FWU_COLD static uint8_t fwu_sums(const uint8_t *p, uint32_t n, uint8_t *out, uint32_t *bytes) { // out: 4 bytes each; not p's buffer
+    uint32_t first = n >= 5u ? p[2] | (uint32_t)p[3] << 8 : 0u, count = n >= 5u ? p[4] : 0u;
+    if (!count || count > FWU_SUMS || first + count > FWU_STAGE / FWU_PIECE || !FWU_ALLOWED()) {
+        return UP_BAD_REQUEST;
+    }
+    for (uint32_t k = 0; k < count; k++) {
+        uint32_t at = (first + k) * FWU_PIECE, crc = 0xFFFFFFFFu;
+        for (uint32_t i = 0; i < FWU_PIECE; i += 16u) {
+            uint8_t b[16];
+            fwu_running(b, at + i, sizeof b);
+            crc = crc32_add(crc, b, sizeof b);
+        }
+        crc = ~crc;
+        for (uint32_t i = 0; i < 4u; i++) {
+            out[4u * k + i] = (uint8_t)(crc >> 8u * i);
+        }
+    }
+    *bytes = 4u * count;
+    return UP_OK;
+}
+
+// 0x63 00 0E at(4) from(4) length(4), while a new firmware comes in: the next part of it is this part of the one that runs.
+FWU_COLD static uint8_t fwu_take(const uint8_t *p, uint32_t n, uint32_t *value) {
+    *value = up.next;
+    if (!up.active || up.target != 2) {
+        return UP_NO_SESSION;
+    }
+    if (n < 14u || !FWU_ALLOWED()) {
+        return UP_BAD_REQUEST;
+    }
+    uint32_t at = get32(p + 2), from = get32(p + 6), len = get32(p + 10); // p is the buffer that is used from here on
+    if (!len || len > FWU_AREA || from > FWU_STAGE || len > FWU_STAGE - from || at < 8u || ((at | len) & 7u)) {
+        return UP_BAD_REQUEST;
+    }
+    if (len == up.last_len && at == up.last_off) {
+        return UP_OK; // the same order again: its answer was lost
+    }
+    if (at != up.next) {
+        return UP_WRONG_OFFSET;
+    }
+    if (len > up.total || at > up.total - len) {
+        return UP_BAD_REQUEST;
+    }
+    for (uint32_t done = 0; done < len;) {
+        uint32_t k = len - done < CHUNK_MAX ? len - done : CHUNK_MAX;
+        fwu_running((uint8_t *)up_buf, from + done, k);
+        up.crc = crc32_add(up.crc, (const uint8_t *)up_buf, k);
+        if (!flash_store(up.base + at + done, (const uint8_t *)up_buf, k, &up.erased)) {
+            upload_stop(0);
+            return UP_FLASH_FAILED;
+        }
+        done += k;
+        up.next = at + done;
+    }
+    up.last_off       = at;
+    up.last_len       = len;
+    up.at             = ms_now;
+    up_progress_dirty = 1;
+    *value            = up.next;
     return UP_OK;
 }

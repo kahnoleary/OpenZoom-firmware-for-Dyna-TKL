@@ -140,3 +140,34 @@ TH_CODE TH_OUT static void film_between(void) {
     fm.face   = face;
     sn_mode   = mode;
 }
+
+// ---------------------------------------------------------------- the built-in clock (mill.h)
+
+ML_CODE static void ml_pace(uint32_t x) { // until the panel, which goes from the right to the left, has passed column x
+    uint32_t need = (TH_W - x + 2u) * (FM_LINE_NS / 1000u) * clk_mhz;
+    while (CYCLES() - fm_te.at < need) {
+        uart_rx_poll();
+    }
+}
+
+TH_FAR_CODE static void mill_task(void) { // each turn of the main loop on its page: a step once per refresh of the panel, while something moves
+    if (!ml.moves || ML_ASIDE()) {
+        return;
+    }
+    if (fm_look()) {
+        fm_te.ms = ms_now;
+    } else if (ms_now - fm_te.ms <= 30u) {
+        return;
+    } else { // no signal, or this is the first look
+        fm_te.at = CYCLES() - FM_PERIOD_US * clk_mhz;
+        fm_te.ms = ms_now;
+    }
+    uint32_t t0 = CYCLES();
+    uint8_t  held = ML_HOLD();
+    ml_step(ms_now);
+    ML_FREE(held);
+    uint32_t work = (CYCLES() - t0) / (clk_mhz * 100u);
+    step_last     = (uint16_t)(work > 0xFFFFu ? 0xFFFFu : work);
+    step_worst    = step_last > step_worst ? step_last : step_worst;
+    fm_te.level   = (REG(GPIO_BASE) & PA3) != 0;
+}

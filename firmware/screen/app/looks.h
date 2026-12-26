@@ -116,8 +116,28 @@ TH_CODE static void lk_grid(void) {
     LK_HOME_BEGIN();
     th_state_basic(&s, 0, 87, 1, 5, 1, 0, 13 * 3600 + 7 * 60 + 9, 2026, 12, 14, 1);
     th_motion_off = 0;
+#ifdef ML_BASE
+    ml_apart = 1;
+    __typeof__(ml) keep = ml; // the clock itself may be on the display
+    uint8_t was = ml_on;
+#endif
     th_page_paint(0);
     th_draw(&s, 0, 1);
+#ifdef ML_BASE
+    ml_apart = 0;
+    if (ml_on == 1u) { // silver is too bright for white letters: half as bright behind the glass
+        for (uint32_t x = 0; x < TH_W; x++) {
+            for (uint32_t y = 0; y < TH_H; y++) {
+                LK_PIX(x, y) = LK_PIX(x, y) >> 1 & 0x7BEFu;
+            }
+        }
+    }
+    ml = keep;
+    ml_on = was;
+    if (was) {
+        ml_rest(0, 0, TH_W, TH_H);
+    }
+#endif
     th_motion_off = off;
     th_state_now  = now;
     lk_blur((volatile uint32_t *)LK_GRID, 0);

@@ -1,7 +1,7 @@
 # OpenZoom features (Meletrix Zoom TKL Dyna)
 
 OpenZoom is open-source firmware for the Meletrix Zoom TKL Dyna, built on QMK. It is **experimental and unofficial**,
-a pre-release (v1.0.0-beta.3), and supports only this keyboard. Flashing can leave the keyboard unusable until you
+version 1.1, and supports only this keyboard. Flashing can leave the keyboard unusable until you
 recover it, so read [flashing.md](flashing.md) first.
 
 **Status labels**
@@ -16,6 +16,9 @@ screen module over Bluetooth.
 
 | Feature | What you get | Status |
 |---|---|---|
+| Page menu | Fn + knob opens a list of every page, a press opens one; as a list or a knob, five kinds of icons | Tested on hardware |
+| Looks of the built-in pages | Glass, Calm or Classic, chosen in the app | Tested on hardware |
+| Themes with [films](screen-films.md) | A film of about half a minute at up to 60 pictures a second behind the clock; themes up to 9.25 MB | Tested on hardware on the cable |
 | Upload your own GIF or image | PC app or command-line tool, sent over Bluetooth. Fill, Fit or Stretch, preview before upload, GIF speed 1 to 40 | GIF upload tested on hardware; the PC app's upload page not yet recorded |
 | Weather | Look up a city on Screen pages > Weather (no API key); the app finds your weather and sends it with one click. Auto-refresh (default every 30 minutes, set in the same row) while the app is open | Tested on hardware |
 | Time and date sync | The PC sends its time when the keyboard connects, and the keyboard re-sends it about every minute while the screen is on | Built, not yet hardware-tested |
@@ -35,8 +38,7 @@ screen module over Bluetooth.
 | Fn+Backspace | Back / exit submenu (same as Fn+Esc; added after the owner got stuck in the System info submenu) | Tested on hardware (owner 2026-12-07) |
 | Fn+RShift+Del | Nothing (the original keyboard's per-key display; permanently not implemented by owner decision) | - |
 
-Limits: the screen module draws its own screens, so you cannot draw on it pixel by pixel. There is one user GIF slot,
-and, with the stock screen firmware, no screen brightness control (the OpenZoom screen firmware has one, built and not tested: [screen-brightness.md](screen-brightness.md)).
+Limits: one theme and one GIF at a time. With the maker's screen firmware there are no themes, no page menu and no brightness control.
 
 ## Connectivity
 
@@ -83,7 +85,7 @@ Bluetooth battery reporting to the computer, are not yet tested.
 - **Split Space** (three space switches as separate keys): stored in the keyboard. Tested on hardware.
 - **Split Left Shift, Split Right Shift, Split Backspace, ISO-Enter:** PC app options that redraw the board. Kept in the app only. Built, not yet hardware-tested.
 - **Remapping:** VIA-compatible. A VIA-style web configurator reads values back; the PC app's Keymap page writes a key change as soon as you click a code. Built, not yet hardware-tested for writes.
-- **Knob:** volume by default; the screen menu with Ctrl held. Knob keys per layer are set in the PC app. Built.
+- **Knob:** volume by default; the screen's page menu with Fn held. Knob keys per layer are set in the PC app. Built.
 - **Media keys** on Fn+F7 to F12 (previous, play/pause, next, mute, volume down, volume up) and display brightness on Fn+F1 / F2. Built, not yet hardware-tested.
 
 ## Typing tools (QMK features)
@@ -102,13 +104,13 @@ Set in the PC app, stored in the keyboard, working over USB, Bluetooth and 2.4 G
 | [Key overrides](advanced-keys.md) | Modifier + key sends something else, e.g. Shift+Backspace = Delete (8) | Tested on hardware |
 | [Game mode](game-mode.md) | Fn+G, or by itself when a game is in front: no Windows key, no combos or tap dance, 2.4 GHz link stays awake, SOCD per game | Built, not tested on hardware |
 | [Smooth steering](smooth-steering.md) | The driving keys work an Xbox controller: the wheel turns gradually, with a precision key, pedals, buttons, settings per game and less steering at high speed; cable only | Built, not tested on hardware |
-| [Switch health](switch-health.md) | Presses and contact bounces per key on a coloured keyboard; a key that types double is filtered by itself | Built, not tested on hardware |
+| [Switch health](switch-health.md) | Presses and contact bounces per key on a coloured keyboard; a key that types double is filtered by itself | Tested on hardware (owner 2026-12-25; the newer, calmer limits are not) |
 | [Cat mode](cat-mode.md) | A paw on the keys locks the keyboard; both Shift keys unlock it | Tested on hardware (owner 2026-12-24, basic use) |
 | [Save what you just typed](macros.md#save-what-you-just-typed) | Fn+M turns the last keys into a macro, Fn+comma plays it; off until switched on | Tested on hardware (owner 2026-12-24, basic use) |
 | [Macros with blanks](macros.md#blanks) | A macro stops where you type something yourself, Tab goes on | Built, not tested on hardware |
 | [Two jobs on one key](mod-tap.md) | Letter when tapped, Ctrl or a layer when held, timed by how you type | Built, not tested on hardware |
 | Earlier keymaps | The app keeps every keymap change on the PC; compare and put back on Backup and history | Built, tested in the app only |
-| [Battery log](battery-log.md) | The keyboard records its battery level; the app shows a graph, the time left and the use per day | Built, not tested on hardware |
+| [Battery log](battery-log.md) | The keyboard records its battery level; the app shows a graph, the time left and the use per day | Tested on hardware (owner 2026-12-25) |
 | Settings backup | Everything you set on the keyboard in one file (Backup and history); the app also saves one before a keyboard update and before a restore, in your user folder under `OpenZoom\backups`. Use the cable: over Bluetooth the macros are left out | Tested in the app only |
 | Save automatically | Optional setting: everything the save bar lists is written to the keyboard as you edit | Built, tested in the app only |
 
@@ -169,10 +171,10 @@ Only points the project documents are listed. Other areas are not compared yet.
 
 ## Known limits
 
-- **Experimental**, unreleased, one keyboard only. Flashing carries a risk; keep a backup of your own image.
+- **Experimental**, tested on one keyboard only. Flashing carries a risk; keep a backup of your own image.
 - **Untested on hardware:** the bottom light keys, Win/Mac layout hold, factory reset; the Linux PC app; tray menu clicks and Start with Windows; USB suspend and host wake, reconnect after a long sleep, Bluetooth battery reporting, long-term stability (days), battery life, and all subsystems running together.
-- **Not done:** charging status, low-battery warning, 80 % charge limit, custom screen drawing. Fn+RShift+Del (the original keyboard's per-key screen display) is permanently not implemented (owner decision).
-- **Screen:** one user GIF slot; the screen module draws its own UI.
+- **Not done:** charging status, low-battery warning, 80 % charge limit, Fn+RShift+Del (the original keyboard's per-key screen display) is permanently not implemented (owner decision).
+- **Screen:** one theme and one GIF at a time.
 - **Settings:** keyboard settings saved from a VIA-style configurator or the PC app may reset after a reflash.
 - **USB ID:** the keyboard still uses the original USB ID (5542:C987) until it gets its own ([usb-id.md](usb-id.md)).
 

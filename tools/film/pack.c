@@ -115,7 +115,7 @@ static void block_of(uint8_t (*im)[H][3], int s, int k, uint8_t o[16][3]) { for 
 static int against(const uint8_t s[16][3], uint16_t (*in)[H], int line, int y) { int e = 0; for (int l = 0; l < 4; l++) for (int i = 0; i < 4; i++) { int v[3]; rgb(in[line + l][y + i], v); e += dist(s[l * 4 + i], v); } return e; }
 
 static pair ring[NP]; static int ringn;
-static int frame_out(uint8_t (*im)[H][3], int intra) { // one picture against what the screen has; -> bytes
+static int frame_out(uint8_t (*im)[H][3], uint8_t (*was_im)[H][3], int intra) { // one picture against what the screen has; -> bytes
     size_t start = len;
     for (int i = 0; i < ST / 8; i++) byte(0);
     ringn = 0;
@@ -140,6 +140,8 @@ static int frame_out(uint8_t (*im)[H][3], int intra) { // one picture against wh
             double J[KINDS]; for (int q = 0; q < KINDS; q++) J[q] = 1e18;
 #define HEAD(t) ((type == (t) && run < LONG[t]) ? 0. : 1.)
             if (!intra) J[SKIP] = against(o[k], buf, s * 4, k * 4) + lam * HEAD(SKIP);
+            int same = !intra && was_im; for (int l = 0; same && l < 4; l++) same = !memcmp(im[s * 4 + l][k * 4], was_im[s * 4 + l][k * 4], 12);
+            if (same) J[SKIP] = J[SKIP] * .5 - 6 * lam; // nothing changed here: drawing it again, only a little better, costs the screen time
             J[STILL] = against(o[k], still, s * 4, k * 4) + lam * HEAD(STILL) - 1;
             int bl = 0, by = 0, stay = 0;
             if (!intra) {
@@ -231,7 +233,7 @@ int main(int n, char **a) {
             for (int l = 0; l < W; l++) for (int y = 0; y < H; y++) { int v[3]; rgb(begin[l][y], v); for (int k = 0; k < 3; k++) src[0][l][y][k] = (uint8_t)v[k]; }
             lam = 1e-4;
         }
-        int b = frame_out(src[i % frames], !i);
+        int b = frame_out(src[i % frames], i && i < frames ? src[i - 1] : 0, !i);
         lam = q;
         if (!i) memcpy(begin, buf, sizeof buf);
         if (i == frames && memcmp(begin, buf, sizeof buf)) return fprintf(stderr, "the film does not close\n"), 1;

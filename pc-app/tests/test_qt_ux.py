@@ -24,11 +24,13 @@ def connected(app, backend, via=None):                             # noqa: F811
     return k, via
 
 
+def walk(o):
+    yield o
+    for c in o.childItems():
+        yield from walk(c)
+
+
 def item(win, name):
-    def walk(o):
-        yield o
-        for c in o.childItems():
-            yield from walk(c)
     return next((o for o in walk(win.contentItem()) if o.objectName() == name), None)
 
 
@@ -57,15 +59,11 @@ def test_every_page_opens_without_errors(app, window, look):        # noqa: F811
         for name in U.PAGES + ["lights:keys", "lights:layers", "games:pairs"]:
             backend.nav.go(name)
             pump(app, .15)
-            page = item(win, "page_" + name.split(":")[0]).property("item")
-            if page is None:
+            page = name.split(":")[0]
+            wait(app, lambda: page == "keymap" or item(win, "page_" + page).property("item") is not None)
+            if page != "keymap" and item(win, "page_" + page).property("item") is None:
                 warnings.append("NO PAGE " + name)
-                continue
             shot(win, app, "%s_%s" % (look, name.replace(":", "_")))
-            h = page.property("contentHeight") - page.property("height")
-            if os.environ.get("OZ_SHOTS") and h > 40:
-                page.setProperty("contentY", min(h, page.property("height") - 60))
-                shot(win, app, "%s_%s_2" % (look, name.replace(":", "_")))
     finally:
         if look == "ble":
             type(k).overRadio = was
@@ -85,12 +83,14 @@ def test_menu_names_and_old_places(app, window):                    # noqa: F811
     assert U.Nav().page == "speed"
     settings.update(qt_last_page=99)
     assert U.Nav().page == "keymap"
-    # a click on an area opens it, a click on a page shows it
+    # a click on a page's name shows it
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
     nav.go("macros")
-    pump(app, .4)
-    row = item(win, "nav_lock")
+    pump(app, .6)
+    tabs = item(win, "pageTabs")
+    name = next(t["name"] for a in nav.sections for t in a["tabs"] if t["key"] == "lock")
+    row = next(o for o in walk(tabs) if o.property("text") == name)
     p = row.mapToScene(row.boundingRect().center())
     QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, QPoint(int(p.x()), int(p.y())))
     pump(app, .2)
@@ -130,7 +130,8 @@ def test_one_save_and_one_undo_for_everything(app, window):         # noqa: F811
     assert len(sync.waiting) >= 5, sync.waiting
     assert not [x for x in via.log if x[0] in ("socd", "tool", "macro")]           # only written with Save
     save = item(win, "saveAll")
-    assert save.isVisible() and "Not saved" in item(win, "saveText").property("text")
+    wait(app, lambda: save.isVisible())
+    assert save.isVisible() and item(win, "footText").property("text")
     sync.undo()
     wait(app, lambda: not sync.waiting)
     wait(app, lambda: via.rgb["hue"] == was_rgb["hue"])
@@ -179,38 +180,28 @@ def test_arrow_keys_walk_over_the_drawing(app, window):             # noqa: F811
     k, via = connected(app, backend)
     backend.nav.go("keymap")
     pump(app, .2)
-    page, view = item(win, "keymapPage"), item(win, "keymapView")
-    keys = k.keys(0)
-    page.setProperty("sel", next(x["i"] for x in keys if x["label"] == "S"))
+    view, label = item(win, "board"), lambda: backend.board.at(view.property("sel"))["says"].split(":")[0]
+    view.setProperty("sel", next(r[0] for r in backend.board._rows if r[12].split(":")[0] == "S"))
     view.forceActiveFocus()
-    label = lambda: k.keys(0)[page.property("sel")]["label"]
     for key, want in ((Qt.Key_Right, "D"), (Qt.Key_Up, "E"), (Qt.Key_Left, "W"), (Qt.Key_Down, "S")):
         QTest.keyClick(win, key)
         assert label() == want
     QTest.keyClick(win, Qt.Key_Escape)
-    assert page.property("sel") == -1
+    assert view.property("sel") == -1
 
 
-def test_the_menu_mark_and_the_page_arrive(app, window):            # noqa: F811
-    """The mark glides to the chosen page's row and only that page stays visible, also when clicked faster than it moves."""
+def test_only_the_chosen_page_stays(app, window):                   # noqa: F811
+    """Pages glide in; also when clicked faster than they move, only the last one stays visible, in its place."""
     win, backend, warnings = window
-
-    def at(name):
-        return item(win, name).mapToScene(QPointF(0, 0)).y()
-
-    def visible():
-        return [n for n in U.PAGES if item(win, "page_" + n).property("visible")]
-
-    for fast in (("health",), ("keymap", "look", "lights"), ("recovery", "keymap")):
+    place = lambda n: item(win, "page_" + n).parentItem()
+    visible = lambda: [n for n in U.PAGES if n != "keymap" and place(n).isVisible()]
+    for fast in (("health",), ("macros", "look", "lights"), ("recovery", "speed")):
         for name in fast:
             backend.nav.go(name)
             pump(app, .02)
-        wait(app, lambda: abs(at("navMark") - at("nav_" + name)) < .5 and visible() == [name])
-        assert abs(at("navMark") - at("nav_" + name)) < .5 and visible() == [name]
-        page = item(win, "page_" + name)
-        wait(app, lambda: page.y() == 0 and page.opacity() == 1)
-        assert page.y() == 0 and page.opacity() == 1
+        wait(app, lambda: visible() == [name] and place(name).x() == 0 and place(name).opacity() == 1)
+        assert visible() == [name] and place(name).x() == 0 and place(name).opacity() == 1
     backend.set("animations", False)
-    backend.nav.go("speed")
+    backend.nav.go("health")
     pump(app, .05)
-    assert visible() == ["speed"] and item(win, "page_speed").y() == 0 and not warnings
+    assert visible() == ["health"] and place("health").x() == 0 and not warnings

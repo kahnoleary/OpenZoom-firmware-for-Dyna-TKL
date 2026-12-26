@@ -326,7 +326,7 @@ static void uart_line(const char *s) {
 
 static void uart_open(void) {
     if (g.uart_up) return;
-    // The board enables SERIAL with SD2 = USART2 (mcuconf.h) and a 512 byte buffer (halconf.h).
+    // The board enables SERIAL with SD2 = USART2 (mcuconf.h) and a 1024 byte buffer (halconf.h).
     static const SerialConfig cfg = {.speed = RADIO_BAUD}; // other fields 0 = 8N1
     palSetPadMode(GPIOA, 2, PAL_MODE_MUX(7) | PAL_AT32_PULL_PULLUP);
     palSetPadMode(GPIOA, 3, PAL_MODE_MUX(7) | PAL_AT32_PULL_PULLUP);

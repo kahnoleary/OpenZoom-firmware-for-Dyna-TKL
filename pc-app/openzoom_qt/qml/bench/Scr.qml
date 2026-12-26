@@ -12,7 +12,10 @@ Item {
     implicitHeight: glass_.height + 44
     Rectangle { id: glass_; width: Math.min(parent.width, (Ui.besideH - (Ui.glass ? 60 : 44)) * 320 / 172 + 16); height: Math.round((width - 16) * 172 / 320) + 16; radius: 12; color: "#08090a"; border.width: 1; border.color: Ui.light ? "#8f9696" : "#000000"
         transformOrigin: Item.TopLeft; scale: 0.34 + 0.66 * s.out; x: -110 * (1 - s.out); y: 16 * (1 - s.out)
-        Image { x: 8; y: 8; width: parent.width - 16; height: parent.height - 16; cache: false; asynchronous: true; retainWhileLoading: true; smooth: true; mipmap: false; source: "image://themepreview/frame?" + themeModel.revision
+        Image { id: pic; property int shown: 0; Component.onCompleted: shown = themeModel.revision        // a page that is not seen keeps its last picture: a new one would redraw the window
+            onVisibleChanged: if (visible) shown = themeModel.revision
+            Connections { target: themeModel; function onFrameChanged() { if (pic.visible) pic.shown = themeModel.revision } }
+            x: 8; y: 8; width: parent.width - 16; height: parent.height - 16; cache: false; asynchronous: true; retainWhileLoading: true; smooth: true; mipmap: false; source: "image://themepreview/frame?" + pic.shown
             Accessible.role: Accessible.Graphic; Accessible.name: "The keyboard's screen: " + themeModel.previewPage
             MouseArea { anchors.fill: parent; enabled: s.drag; cursorShape: s.drag ? Qt.OpenHandCursor : Qt.ArrowCursor
                 onPressed: (m) => themeModel.layoutPress(m.x / width, m.y / height)

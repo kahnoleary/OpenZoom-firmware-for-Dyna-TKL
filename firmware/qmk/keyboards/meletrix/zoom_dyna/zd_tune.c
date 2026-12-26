@@ -276,8 +276,9 @@ static uint8_t usb_interval(uint8_t rate) {
 
 // Linked with --wrap=get_usb_descriptor (rules.mk): hand out a RAM copy of the
 // configuration descriptor with the chosen interval on the keyboard's interrupt IN endpoints (boot keyboard
-// and the shared endpoint that carries NKRO). Raw HID, console and the other endpoints stay at 1 kHz, so the
-// host does not poll five interfaces at 8 kHz for nothing.
+// and the shared endpoint that carries NKRO) and on both raw HID endpoints: uploads to the screen are many small reports, and at 1 kHz
+// they took most of the time (docs/screen-transfer-speed.md). The other endpoints stay at 1 kHz, so the host does not poll all interfaces at
+// 8 kHz for nothing. An empty poll is answered by the USB hardware alone; the processor does not notice it.
 uint16_t __real_get_usb_descriptor(const uint16_t wValue, const uint16_t wIndex, const uint16_t wLength, const void **const address);
 
 uint16_t __wrap_get_usb_descriptor(const uint16_t wValue, const uint16_t wIndex, const uint16_t wLength, const void **const address) {
@@ -290,7 +291,8 @@ uint16_t __wrap_get_usb_descriptor(const uint16_t wValue, const uint16_t wIndex,
         if (copy[i + 1] == DTYPE_Endpoint && i + 6 < size && (copy[i + 3] & 0x03) == 0x03) {
             uint8_t addr = copy[i + 2];
             bool    kbd  = addr == (0x80 | KEYBOARD_IN_EPNUM) || addr == (0x80 | SHARED_IN_EPNUM);
-            copy[i + 6]  = usb_interval(kbd ? tune.usb_rate : 1);
+            bool    raw  = addr == (0x80 | RAW_IN_EPNUM) || addr == RAW_OUT_EPNUM;
+            copy[i + 6]  = usb_interval(raw ? 8 : kbd ? tune.usb_rate : 1);
         }
     }
     *address = copy;

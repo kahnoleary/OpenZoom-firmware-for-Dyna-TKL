@@ -7,7 +7,11 @@
 //   FL_WRITE(offset, n, buf)  write; FL_STATUS(value) volatile status write
 //   LINK_SPEED(index)         after the answer has left: switch the keyboard link to SPEEDS[index] baud
 //   FL_PTR(offset)            const uint8_t * to read flash at offset
-// and provide send_reply(cmd, status, value), play_stats(), play_counts(), uint32_t ms_now and uint8_t page, page_change, oza_ok,
+//   UP_SHOW()                 (may be left out) draw the upload page, or what changed on it, now: before the answer, because after it the PC sends the
+//                             next frame but one, and the receive ring holds no more than the one that has come in already
+//   UP_ROOM(), UP_WIDE(on)    (may be left out) bytes the receive ring holds while an upload runs (0x63 n = 15: how many frames the PC may send ahead), and
+//                             make it that large (or as small as it was, once so little waits in it)
+// and provide send_reply(cmd, status, value) (with OZ_FWUP also send_sums(cmd, status, value, data, n): the same with n more bytes), play_stats(), play_counts(), uint32_t ms_now and uint8_t page, page_change, oza_ok,
 // theme_changed.
 #include <stdint.h>
 
@@ -17,6 +21,16 @@
 #ifndef FL_SLOW // the flash set-up for repeats, and back (screen.c)
 #define FL_SLOW() ((void)0)
 #define FL_FAST() ((void)0)
+#endif
+#ifndef UP_SHOW
+#define UP_SHOW() ((void)0)
+#endif
+#ifndef UP_FAR // for what runs once in a while (screen.c: behind the first 192 KB, which are full)
+#define UP_FAR
+#endif
+#ifndef UP_ROOM
+#define UP_ROOM() 512u
+#define UP_WIDE(on) ((void)0)
 #endif
 #define SECTOR 0x1000UL
 // The flash, 16 MB: the firmware to 0x200000, a new one on its way (fwup.h) to 0x400000, the animation, one theme with its fonts; from 0xFF0000 on the
@@ -153,6 +167,9 @@ static uint8_t  link_speed;
 static uint32_t link_at;
 
 static void link_task(void) {
+    if (!up.active) {
+        (void)UP_WIDE(0);
+    }
     if (link_speed && ms_now - link_at > 3000u) {
         link_speed = 0;
         LINK_SPEED(0);
@@ -193,6 +210,9 @@ __attribute__((noinline)) static uint8_t upload_begin(const uint8_t *p, uint16_t
     FL_BEGIN();
     FL_ERASE(base, SECTOR); // the old header goes first: a broken upload is never used
     uint32_t first = get32(FL_PTR(base));
+    if (target == 1 && get32(FL_PTR(THEME_OLD)) == THEME_MAGIC_WORD) {
+        FL_ERASE(THEME_OLD, SECTOR); // the theme from before the areas moved: it would come back whenever an upload is stopped
+    }
     FL_DONE();
     if (first != 0xFFFFFFFFu) {
         flash_protect(1);
@@ -303,7 +323,7 @@ static uint32_t fwu_size FWU_BSS; // a checked firmware waits for the main loop 
 #endif
 
 // Deletes the animation or the theme: the first block goes, and that of one from before the areas moved, unless a new theme lies there by now.
-UP_CODE static uint8_t area_delete(int theme) {
+UP_FAR static uint8_t area_delete(int theme) {
     uint32_t base = theme ? THEME_ADDR : OZA_ADDR, old = theme ? THEME_OLD : OZA_OLD, at = base;
     flash_protect(0);
     (void)flash_store(base + SECTOR, 0, 0, &at); // writes nothing, only erases up to there
@@ -335,6 +355,9 @@ UP_CODE static void upload_command(void) { // main loop only: never while the di
     }
     if (cmd == 0x60 && up_len >= 5) {
         status = upload_begin(p, up_len, &value);
+        if (status == UP_OK) {
+            (void)UP_WIDE(1); // before the answer: the PC sends ahead from then on
+        }
     } else if (cmd == 0x61 && up_len >= 6) {
         status = upload_write(p, up_len, &value);
     } else if (cmd == 0x62 && up_len >= 9) {
@@ -358,18 +381,31 @@ UP_CODE static void upload_command(void) { // main loop only: never while the di
         fwu_size      = status == UP_OK ? size : 0u;
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 9) {
         status = fwu_which(p, up_len, &value);
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 13) {
+        uint8_t  sums[4u * FWU_SUMS];
+        uint32_t n = 0;
+        status     = fwu_sums(p, up_len, sums, &n);
+        if (status == UP_OK) {
+            send_sums(cmd, status, p[2] | (uint32_t)p[3] << 8, sums, n);
+            return;
+        }
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 14) {
+        status = fwu_take(p, up_len, &value);
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 10) { // are there radio words to keep?
         status = UP_OK;
         value  = get32(FL_PTR(FWU_WORDS)) != 0xFFFFFFFFu;
 #endif
 #ifdef TH_FILM
-    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 11) { // films as backgrounds: the newest format it plays (OZF1) | bit 31: this module can (its PSRAM works)
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 11) { // films as backgrounds: what it plays (1: OZF1; 2: live parts over it as well, OZP1) | bit 31: this module can (its PSRAM works)
         status = UP_OK;
-        value  = 1u | (uint32_t)(FM_OK() != 0) << 31;
+        value  = 2u | (uint32_t)(FM_OK() != 0) << 31;
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 12) { // the last step with a new picture | without one << 16, in 0.01 ms
         status = UP_OK;
         value  = fm.work | (uint32_t)fm.dots << 16;
 #endif
+    } else if (cmd == 0x63 && up_len >= 2 && p[1] == 15) { // room for frames that come in while one is stored or a block is erased
+        status = UP_OK;
+        value  = UP_ROOM();
     } else if (cmd == 0x63 && up_len >= 2 && p[1] == 1) { // cancel the upload
         status = up.active ? UP_OK : UP_NO_SESSION;
         if (up.active) {
@@ -386,6 +422,9 @@ UP_CODE static void upload_command(void) { // main loop only: never while the di
         }
     } else {
         status = UP_BAD_REQUEST;
+    }
+    if (up.active && status == UP_OK && cmd <= 0x61) {
+        UP_SHOW();
     }
     send_reply(cmd, status, value);
 }

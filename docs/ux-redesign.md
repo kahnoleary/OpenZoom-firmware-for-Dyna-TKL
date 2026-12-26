@@ -1,6 +1,6 @@
 # App redesign: audit, new structure, plan
 
-Status: **built (steps 1 to 10), tested with a stand-in keyboard only; not yet tried on the real one.** Sections 0 and 1 describe the app before. It covers the Qt app (`pc-app/openzoom_qt/`); the old tkinter app is deprecated and left alone.
+Status: **built (steps 1 to 10), tested with a stand-in keyboard only; not yet tried on the real one.** Its window was replaced by [the keyboard in the middle](ux-keyboard-first.md) and removed in version 1.1; the file names below are history, the list of functions still counts (`tools/ux_coverage.py`). Sections 0 and 1 describe the app before. It covers the Qt app (`pc-app/openzoom_qt/`); the old tkinter app is deprecated and left alone.
 Clickable mockup: [ux/prototype.html](ux/prototype.html) (open it in a browser; example data only).
 
 Labels: **[code]** = read in this repository. **[inferred]** = taken from the brief or the hardware, not found in the code.

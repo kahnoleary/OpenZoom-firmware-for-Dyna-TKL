@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Part of screen.c, only with BLE: who has the 8 KB of RAM from 0x11001000 (docs/screen-ram-clock.md), for code that is too slow from the flash.
 //
-// Three take turns, with 0.5 ms for the change:
+// Four take turns, with 0.5 ms for the change:
 //   - the menu, Glass and Calm (section .low, menu_hw.h, looks.h): linked for this RAM, so it can run only while it is there. Every way in goes through
 //     low_menu().
 //   - the drawing path of a moving theme (TH_PATH, section .path): linked for the flash, where it always runs, and a copy of it here is used while it is
 //     here (th_path_off, TH_VIA). That is right only if nothing in it depends on where it lies: calls inside it are relative, all others absolute (TH_OUT),
 //     and no constant points into it. test/path_check.py checks that in the finished image.
 //   - a film (section .film, film.h): linked for this RAM too, with its buffers behind it. Every way in goes through low_film().
+//   - the built-in clock while it is drawn (section .mill, mill.h): the same, through low_mill().
 // The change happens in the main loop only, never during a step that runs from here: commands (a key opens the menu, an upload draws its page) wait in
 // the receive ring until such a step has ended (low_hold). No interrupt handler uses either.
 #pragma once
 extern uint32_t __path_start[], __path_end[], __low_bss_end[];
 #ifdef OZ_MENU
-extern uint32_t __low_load[], __low_start[], __low_end[], __film_load[], __film_start[], __film_end[];
+extern uint32_t __low_load[], __low_start[], __low_end[], __film_load[], __film_start[], __film_end[], __mill_load[], __mill_start[], __mill_end[];
 #endif
-enum { LOW_NONE, LOW_MENU, LOW_PATH, LOW_FILM };
+enum { LOW_NONE, LOW_MENU, LOW_PATH, LOW_FILM, LOW_MILL };
 static uint8_t  low_has;
 static uint8_t  low_steps;   // the main loop is about to draw a step: the only place where the path may be copied
 static uint16_t low_swaps;   // how often the RAM was filled
@@ -84,6 +85,14 @@ static void low_film(void) {
             fault_stop(); // cannot be: fm_ready has seen that this RAM works
         }
         low_has = LOW_FILM;
+    }
+}
+TH_FAR_CODE static void low_mill(void) {
+    if (low_has != LOW_MILL) {
+        if (!low_copy(__mill_load, __mill_start, (uint32_t)(__mill_end - __mill_start))) {
+            fault_stop(); // cannot be: lk_ok has seen that this RAM works
+        }
+        low_has = LOW_MILL;
     }
 }
 static inline __attribute__((always_inline)) void low_menu(void) {

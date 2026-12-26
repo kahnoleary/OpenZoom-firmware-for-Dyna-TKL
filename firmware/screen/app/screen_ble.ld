@@ -33,7 +33,7 @@ SECTIONS {
         *(.rodata.ble_*) *(.rodata.br_*) *(.rodata.oz_*) *(.rodata.ozl_*) *(.rodata.ozw_*) *(.rodata.oks_*) *(.rodata.oprx_*)
     } > FLASH
     ASSERT(. <= 0x1002FF00, "image content reaches the radio-words block at 0x2FF00")
-    .far : ALIGN(4) { KEEP(*(.far*)) } > FAR
+    .far : ALIGN(4) { KEEP(*(.far*)) . = ALIGN(4); } > FAR
     .vtab (NOLOAD) : ALIGN(256) { *(.vtab) } > RAM
     .ram : ALIGN(4) {
         __ram_start = .;
@@ -53,6 +53,11 @@ SECTIONS {
     __film_load = LOADADDR(.film);
     .film_bss __film_end (NOLOAD) : { *(.film_bss*) . = ALIGN(4); __film_bss_end = .; }
     ASSERT(__film_bss_end <= 0x11003000, "the film's code and buffers do not fit the 8 KB from 0x11001000")
+    /* and the built-in clock (mill.h), kept behind the large data: the first 192 KB are full */
+    .mill __low_bss_end : { __mill_start = .; *(.mill.text*) *(.mill.rodata*) . = ALIGN(4); __mill_end = .; } AT > FAR
+    __mill_load = LOADADDR(.mill);
+    .mill_bss __mill_end (NOLOAD) : { *(.mill_bss*) . = ALIGN(4); __mill_bss_end = .; }
+    ASSERT(__mill_bss_end <= 0x11003000, "the clock's code and buffers do not fit the 8 KB from 0x11001000")
     ASSERT(__film_load >= __low_load + (__low_end - __low_start), "the film's code lies over the menu's in the flash")
     ASSERT(__low_bss_end + (__path_end - __path_start) <= 0x11003000, "the drawing path does not fit the 8 KB from 0x11001000")
     .ble_stack (NOLOAD) : ALIGN(8) {

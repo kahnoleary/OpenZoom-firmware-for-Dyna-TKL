@@ -8,7 +8,7 @@ T0 = time.perf_counter()
 
 
 def register_bench(app, engine, kbd):
-    """What the new window needs besides the rest: its typeface, the keyboard in the middle, the system's wish for no movement."""
+    """What the window needs besides the rest: its typeface, the keyboard in the middle, the system's wish for no movement."""
     from PySide6.QtGui import QFontDatabase
     from .boardbridge import Board, KeyLightProvider
     fonts = os.path.join(os.path.dirname(os.path.abspath(__file__)), "qml", "bench", "fonts")
@@ -34,11 +34,6 @@ def system_calm():
     return not on.value
 
 
-def old_window(argv):
-    """The window before the keyboard moved into the middle (qml/Main.qml and its pages). Deprecated: it gets no new functions and will be removed."""
-    return "--old" in argv or bool(os.environ.get("OZ_OLD"))
-
-
 def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
     from PySide6.QtCore import QUrl, QTimer
@@ -60,7 +55,6 @@ def main(argv=None):
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("OpenZoom.TKLToolbox")
     except Exception:
         pass
-    new = not old_window(argv)
     pretend = None
     if os.environ.get("OZ_PRETEND"):                    # development only: a stand-in keyboard (tests/pretend.py), own settings, no real device
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
@@ -108,18 +102,14 @@ def main(argv=None):
     gifb = GifBridge()
     engine.rootContext().setContextProperty("gifModel", gifb)
     engine.addImageProvider("gifframe", GifProvider(gifb))
-    if new:
-        register_bench(app, engine, kbdb)
+    register_bench(app, engine, kbdb)
     if pretend:
         pretend.attach(engine, kbdb)
     app.aboutToQuit.connect(nav.keep)
-    engine.load(QUrl.fromLocalFile(os.path.join(here, "qml", *(("bench", "Bench.qml") if new else ("Main.qml",)))))
+    engine.load(QUrl.fromLocalFile(os.path.join(here, "qml", "bench", "Bench.qml")))
     if not engine.rootObjects():
         return 1
     win = engine.rootObjects()[0]
-    if not new:
-        win.setTitle("OpenZoomTKL Toolbox (old window, no longer developed)")
-        print("--old: this window is deprecated and will be removed. Start the app without --old for the present one.", flush=True)
     shell.attach(win)
     app.setQuitOnLastWindowClosed(shell.tray is None)
     first = {}

@@ -625,7 +625,9 @@ static int ble_hci_cmd(uint16_t opcode, const void *params, uint32_t n) {
 }
 
 // ---------------------------------------------------------------- start-up (called once from app(), when the first page is up)
-#define BR_NOTICE(text) toast_show((text), 5u) // the only indicator of this stage: a toast on the page that shows
+// A banner, for pairing and for a radio that does not start. Not for what is normal (started, connected, not paired): the page stands still under a banner,
+// so every connection stopped the theme for 5 seconds. The app shows the state of the link.
+#define BR_NOTICE(text) toast_show((text), 5u)
 
 static uint32_t ble_ms_now(void) { // the screen's millisecond clock (SysTick): the cycle counter stops while the core dozes
     return ms_now;
@@ -784,11 +786,9 @@ static uint8_t           ble_keys_ok; // the store opened and this boot is count
 __attribute__((noinline)) static uint32_t ble_start(void) {
     if (!oz_rb_parse((const uint8_t *)OZ_RB_ADDR, ble_rb_words)) { // no radio data in this image: the radio is not started at all
         ble_state = BLE_NODATA;
-        BR_NOTICE("BLE: NO RADIO DATA");
         return 0;
     }
     if (!ble_keys_ok || !oks_has_key(&ble_keys)) { // not paired: the radio does not advertise
-        BR_NOTICE("BLE: NOT PAIRED");
         return 0;
     }
     uint32_t r = ble_bringup();
@@ -808,7 +808,6 @@ __attribute__((noinline)) static uint32_t ble_start(void) {
     ble_cn_state     = 0;
     ble_cn_handle    = 0xFFFFu;
     ble_seen_conn    = ble_cn_conn_n;
-    BR_NOTICE("BLE ON");
     return 0;
 }
 
@@ -1019,11 +1018,7 @@ static void ble_task(void) {
         ble_gatt_tx(0, 5, up_req, sizeof up_req);
     }
     ble_oza.ch = ble_gatt.mtu > 23u ? (uint16_t)(ble_gatt.mtu - 3u > OZL_CH_MAX ? OZL_CH_MAX : ble_gatt.mtu - 3u) : OZL_CH; // chunks as long as the PC allows
-    uint8_t was_open = ble_oza.z.open;
     ozl_poll(&ble_oza, now);
-    if (ble_oza.z.open && !was_open) {
-        BR_NOTICE("BLE LINK OK");
-    }
     if (ble_oza.want_disc && ble_cn_state == 1u) { // hang up (reason 0x13: remote user terminated)
         uint8_t dc[3] = {(uint8_t)ble_cn_handle, (uint8_t)(ble_cn_handle >> 8), 0x13};
         ble_oza.want_disc = 0;

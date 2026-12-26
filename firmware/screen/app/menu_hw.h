@@ -113,10 +113,32 @@ TH_CODE static void mn_goto(uint32_t p) { // as the main loop does before it dra
     dirty_status = dirty_time = 0;
     nt_pick();
 }
-#define MN_FILM() (MN_PAGE != 1u && FM_OK() && mn_theme_page() < th_pages && fm_of(mn_theme_page()))
-#define MN_FILM_HOME() fm_home(&ths, mn_theme_page(), (volatile uint16_t *)SN_BASE(0))
+#define MN_FILM() mn_film() // or the built-in clock (mill.h), which draws itself at once too
+#define MN_FILM_HOME() mn_film_home()
+#define MN_FILM_BUSY() (ml_is(mn_theme_page()) && (ml.moves || !ml_on))
 TH_CODE static uint8_t mn_theme_page(void) {
     return page ? (uint8_t)(page - 1u) : 0u;
+}
+static uint8_t mn_state; // menu.h
+TH_FAR_CODE static int mn_film(void) {
+    uint8_t tp = mn_theme_page();
+    return page != 1u && tp < th_pages && (ml_is(tp) || (FM_OK() && fm_of(tp)));
+}
+TH_FAR_CODE static void mn_film_home(void) {
+    uint8_t tp = mn_theme_page(), mode = sn_mode, pic = sn_pic;
+    if (!ml_is(tp)) {
+        fm_home(&ths, tp, (volatile uint16_t *)SN_BASE(0));
+        return;
+    }
+    sn_mode = SN_ONLY;
+    sn_pic  = 0;
+    if (mn_state) { // the menu goes over it, or it is another page now
+        draw_status(1);
+    } else { // the display goes on showing the page: exactly what is on it
+        th_draw(&ths, tp, 1);
+    }
+    sn_mode = mode;
+    sn_pic  = pic;
 }
 #include "menu.h"
 

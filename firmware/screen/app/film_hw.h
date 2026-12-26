@@ -5,6 +5,8 @@
 #define TH_FILM
 #define FM_PIC(i) ((volatile uint16_t *)(0x22100000UL + (uint32_t)(i) * 0x20000UL))
 #define FM_OVER ((volatile uint32_t *)0x22160000UL) // 225 KB
+#define PA_ST ((struct pa_state *)0x221E0000UL) // behind the pictures
+#define PA_CODE TH_FAR_CODE
 #define FM_OK() fm_ready()
 #define FM_FAST __attribute__((section(".film.text"), noinline, optimize("O2", "no-tree-loop-distribute-patterns", "no-tree-vectorize")))
 #define FM_TAB __attribute__((section(".film.rodata")))

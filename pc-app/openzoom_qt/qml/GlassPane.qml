@@ -11,7 +11,8 @@ Item {
         var o = g.mapToItem(null, 0, 0), q = Qt.rect(o.x - m, o.y - m, width + 2 * m, height + 2 * m)
         if (q !== src.sourceRect) src.sourceRect = q
     }
-    Component.onCompleted: place()
+    Component.onCompleted: { Theme.panes++; place() }
+    Component.onDestruction: Theme.panes--
     Connections { target: Theme; function onFrame() { g.place() } }       // follows a list that opens, moves or scrolls
     ShaderEffectSource { id: src; anchors.fill: parent; anchors.margins: -g.m; sourceItem: Theme.scene; visible: false
         textureSize: Qt.size(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2))) }

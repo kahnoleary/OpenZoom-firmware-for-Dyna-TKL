@@ -119,10 +119,12 @@ enum {
                      // first + g * n + (p + shift) mod n, shift = (step * aperiod / 32) mod n. At most one a page; every ramp must be periodic
     TW_TYPES
 };
+#define TW_PARTS 30u    // live parts over the page's film (parts.h, docs/screen-parts.md); x, y = offset (low, high half) of them. Only with TH_FILM
 #ifdef TH_LOOKS // the looks of the built-in pages: looks.h
 #define TB_MADE 10u     // backdrop: the screen makes it itself, with the page's panels on it; w = the look, 1 glass, 2 calm. In a theme it is a plain colour
 #define TW_PANEL 27u    // a panel of such a backdrop, x y w h, flags & 255 = radius; lit while slot 1: the layer, 2: the link is `dec`
 #define TW_RING 28u     // the timer's ring: x y = its middle, w = radius, h = how thick; fg the time left, bg the rest
+#define TW_MILL 29u     // the whole page is Milled, the built-in clock (mill.h); never in a theme
 #define TB_FILM 11u     // backdrop: a film (film.h, docs/screen-films.md); x, y = offset (low, high half) of it. Only with TH_FILM
 #define TF_SOFT 0x800u  // widget flag: bars with round ends over the backdrop; names as words ("Focus", "December")
 #define TH_SIGNS 6u     // font number of the big pictures (weather, cat)
@@ -354,9 +356,16 @@ TH_CODE static int lk_widget_ok(const uint8_t *p) { // Python: screentheme.parse
 #endif
 
 #ifdef TH_FILM
+#ifndef PA_CODE
+#define PA_CODE TH_CODE
+#endif
 TH_CODE static int fm_ok(const uint8_t *f, uint32_t size);
 TH_CODE static const uint8_t *fm_of(uint8_t page);
 TH_CODE static void fm_open(const uint8_t *film);
+PA_CODE static int pa_ok(const uint8_t *b, uint32_t size);
+#define TH_IS_PARTS(w) ((w)[0] == TW_PARTS && wsize == 32u)
+#else
+#define TH_IS_PARTS(w) 0
 #endif
 TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
     if (th_u32(img) != THEME_MAGIC) {
@@ -387,7 +396,7 @@ TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
             (w[0] == TW_MOTION && (w[25] == 0 || w[25] > TH_DOTS_MAX || th_u16(w + 20) >= TM_KINDS || !th_u16(w + 8) || !th_u16(w + 10) ||
                                    (uint32_t)th_u16(w + 4) + th_u16(w + 8) > TH_W || (uint32_t)th_u16(w + 6) + th_u16(w + 10) > TH_H)) ||
             (w[0] == TW_SPECTRUM && (w[25] == 0 || w[25] > TH_BANDS_MAX)) || (w[0] == TW_CYCLE && !th_cycle_ok(w)) || (w[0] == TW_SPRITE && !th_sprite_ok(w, size)) || (w[0] == TW_MOTION && late) ||
-            w[0] == 0 || w[0] >= TH_TYPES_ALL || !lk_widget_ok(w) || w[1] > TH_SYS_BODY + TH_HAS_SIGNS(w) || (w[1] && TH_OWN_FONT(w) && th_u32(img + 16 + 4 * w[1]) == 0) ||
+            w[0] == 0 || (w[0] >= TH_TYPES_ALL && !TH_IS_PARTS(w)) || !lk_widget_ok(w) || w[1] > TH_SYS_BODY + TH_HAS_SIGNS(w) || (w[1] && TH_OWN_FONT(w) && th_u32(img + 16 + 4 * w[1]) == 0) ||
             (w[0] == TW_BACKDROP && th_u16(w + 20) >= TH_KINDS_ALL) ||
             (w[0] == TW_BACKDROP && th_u16(w + 20) == TB_PHOTO &&
              (size < THEME_HEADER + TH_PHOTO || th_u32(w + 4) < THEME_HEADER || th_u32(w + 4) > size - TH_PHOTO)) ||
@@ -397,6 +406,9 @@ TH_CODE static int th_valid(const uint8_t *img, uint32_t area) {
             return 0;
         }
 #ifdef TH_FILM
+        if (TH_IS_PARTS(w) && (th_u32(w + 4) < THEME_HEADER || th_u32(w + 4) > size || (th_u32(w + 4) & 3u) || !pa_ok(img + th_u32(w + 4), size - th_u32(w + 4)))) {
+            return 0;
+        }
         if (w[0] == TW_BACKDROP && th_u16(w + 20) == TB_FILM) {
             uint32_t at = th_u32(w + 4);
             if (at < THEME_HEADER || at > size || (at & 3u) || !fm_ok(img + at, size - at)) {
@@ -509,11 +521,27 @@ TH_CODE static void th_ctx_restore(const struct th_ctx *c) {
 
 #ifdef TH_LOOKS
 static uint8_t lk_grid_ok LK_BSS; // the status page out of focus is there
+#ifdef ML_BASE
+static uint8_t ml_apart LK_BSS; // the status page is drawn for something else (lk_grid)
+static uint8_t ml_on LK_BSS;    // whose picture is in ML_BASE: metal + 1, 0 = none (any other page may use that memory)
+static const uint8_t ml_img[2][THEME_HEADER + 24u] TH_FAR = { // to the rest of the firmware it is a theme with one widget
+#define ML_IMG(bg) \
+    {TH_U32(THEME_MAGIC), TH_U32(THEME_HEADER + 24u), 1, 1, 0, 0, TH_U16(bg), TH_U16(0), TH_U32(THEME_HEADER), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
+     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TW_MILL}
+    ML_IMG(0x9CF4), ML_IMG(0x2146)};
+
+TH_CODE static int ml_is(uint32_t page) { // the page is this clock
+    return !page && (th_img == ml_img[0] || th_img == ml_img[1]);
+}
+#endif
 #endif
 // Uses img if it is a valid theme, else the built-in one. Everything is drawn again at the next th_draw.
 TH_CODE static void th_use(const uint8_t *img, uint32_t area) {
     if (!img || !th_valid(img, area)) {
         img = th_default;
+#ifdef ML_BASE
+        img = th_look && LK_OK() ? ml_img[th_look - 1u] : img;
+#endif
     }
     th_ctx_load(img);
     th_rows_page  = 0;
@@ -801,6 +829,7 @@ static struct {
     uint8_t        face;     // the widgets are being drawn on black (1) or white (2)
     uint8_t        stale;    // they have to be drawn there again
     uint8_t        need[FM_BITS]; // strips the display does not show as they are
+    uint8_t        sky;      // the weather's number: which of the page's films
     uint32_t       t, acc;   // steps of what moves; time towards the film's next picture, in us times its rate
     uint32_t       tacc;     // time what moves has not gone on by, in us
     uint16_t       work, dots;  // the last step with a new picture and the last without, in 0.01 ms, without waiting for the refresh
@@ -848,7 +877,7 @@ TH_CODE static void th_set_page(uint8_t page) {
                     th_back.kind = TB_SOLID;
                     th_back.c1   = fm.face == 1u ? 0x0000u : 0xFFFFu;
                 } else if (FM_OK()) {
-                    fm_open(th_img + th_u32(w + 4));
+                    fm_open(fm_of(page));
                 } else {
                     th_back.kind = TB_SOLID;
                 }
@@ -896,6 +925,13 @@ TH_CODE static void th_page_paint(uint8_t page) {
         page = 0;
     }
     th_set_page(page);
+#ifdef ML_BASE
+    if (ml_is(page)) {
+        lk_on = 0;
+        return; // th_draw does it all
+    }
+    ml_on = 0;
+#endif
 #ifdef TH_LOOKS
     lk_on = 0;
     if (th_back.kind == TB_MADE) {
@@ -1440,6 +1476,9 @@ TH_CODE TH_OUT static int th_content(const uint8_t *w, const struct th_state *s,
             break;
         case TW_VALUE: {
             uint32_t slot = th_slot(w), dec = th_dec(w), div = 1;
+            if ((flags & 2u) && (!((s->valid >> slot) & 1u) || !s->val[slot])) {
+                break; // nothing for none
+            }
             if (!((s->valid >> slot) & 1u)) {
                 th_cat(p, "--", end);
                 break;
@@ -2829,6 +2868,9 @@ TH_CODE static int th_motion(uint8_t page, uint32_t ms, int fresh) {
 
 #ifdef TH_LOOKS
 TH_CODE static void th_draw(const struct th_state *s, uint8_t page, int all);
+#ifdef ML_BASE
+#include "mill.h"
+#endif
 #include "looks.h"
 #endif
 #ifdef TH_FILM
@@ -2864,6 +2906,14 @@ TH_CODE static void th_draw(const struct th_state *s, uint8_t page, int all) {
     if (page >= th_pages) {
         page = 0;
     }
+#ifdef ML_BASE
+    if (ml_is(page)) {
+        uint8_t held = ML_HOLD();
+        ml_draw(s, all);
+        ML_FREE(held);
+        return;
+    }
+#endif
 #ifdef TH_FILM
     if (!fm.face && FM_OK() && fm_of(page)) {
         if (all || FM_ASIDE()) { // drawn as on any page, over the film as it is; the next step brings the rest
@@ -2902,7 +2952,7 @@ TH_CODE static void th_draw(const struct th_state *s, uint8_t page, int all) {
             th_drawn[i].hash = 0;
             th_drawn[i].w    = 0;
         }
-        if (w[0] == TW_BACKDROP || w[0] == TW_MOTION || w[0] == TW_SPRITE || w[0] == TW_CYCLE) {
+        if (w[0] == TW_BACKDROP || w[0] == TW_MOTION || w[0] == TW_SPRITE || w[0] == TW_CYCLE || w[0] == TW_PARTS) {
             continue;
         }
 #ifdef TH_LOOKS

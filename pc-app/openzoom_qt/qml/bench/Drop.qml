@@ -19,6 +19,7 @@ C.AbstractButton {
     Accessible.role: Accessible.ComboBox; Accessible.name: label ? label + ", " + current : current
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     onClicked: pop.visible ? pop.close() : pop.open()
+    onVisibleChanged: if (!visible) pop.close()              // leaving the page takes its list along
     Keys.onDownPressed: pop.open()
     background: Rectangle { radius: Ui.r; color: d.plain ? (d.hot ? Ui.hover : "transparent") : Ui.field; border.width: d.plain ? 0 : pop.visible ? 2 : 1; border.color: pop.visible ? Ui.accentText : d.hot ? Ui.dim : Ui.light && !Ui.glass ? "#a9b0ae" : Ui.groove }
     contentItem: Item { Face { x: 12; width: parent.width - 40; height: parent.height; name: d.current }
@@ -28,6 +29,7 @@ C.AbstractButton {
     Ring { on: d.visualFocus && !pop.visible || d.show === "focus" }
     C.Popup {
         id: pop
+        closePolicy: C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutsideParent       // a second click on the button closes it, and only that
         y: d.height + 4; width: Math.max(d.width, 150); implicitHeight: Math.min(d.high, list.contentHeight + 12); padding: 6; margins: 8
         transformOrigin: y < 0 ? C.Popup.Bottom : C.Popup.Top; focus: true
         onOpened: { list.currentIndex = Math.max(0, d.model.indexOf(d.current)); list.positionViewAtIndex(list.currentIndex, ListView.Contain); list.forceActiveFocus() }

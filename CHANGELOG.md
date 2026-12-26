@@ -2,7 +2,7 @@
 
 All notable changes to OpenZoom, the open-source firmware for the Meletrix Zoom TKL Dyna.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project is
-Current release: **v1.0.0**. Earlier: v1.0.0-rc.9, v1.0.0-rc.8, v1.0.0-rc.7, v1.0.0-rc.6, v1.0.0-rc.5, v1.0.0-rc.3, v1.0.0-rc.2, v1.0.0-rc.1, v1.0.0-beta.3, v0.1.0-beta.2 and v0.1.0-beta.1.
+Current release: **v1.1.0**. Earlier: v1.0.0, v1.0.0-rc.9, v1.0.0-rc.8, v1.0.0-rc.7, v1.0.0-rc.6, v1.0.0-rc.5, v1.0.0-rc.3, v1.0.0-rc.2, v1.0.0-rc.1, v1.0.0-beta.3, v0.1.0-beta.2 and v0.1.0-beta.1.
 
 Test status tags (from [docs/testing.md](docs/testing.md)):
 - **[HW]** tested on the owner's keyboard (basic use; nothing is fully verified yet)
@@ -10,27 +10,82 @@ Test status tags (from [docs/testing.md](docs/testing.md)):
 
 ## Unreleased
 
+Nothing yet.
+
+## v1.1.0 (Release 1.1)
+
+A new app window built around your keyboard, a new look and menu on the screen, films as themes, and much faster uploads.
+
+**Coming from the vendor's firmware?** Follow [From the original firmware to OpenZoom](https://github.com/kikitheman/OpenZoom-firmware-for-Dyna-TKL/blob/main/docs/install-from-stock.md).
+**Coming from 1.0?** Update the app first, then the keyboard, then the screen. Your keymap, macros and settings stay. This one time the screen is dark for about four minutes and the app asks you to take the top half of the keyboard off and put it back on. After that, updates show their progress on the screen.
+
+### PC app
+- **A new window:** your keyboard, drawn as it is, stays in the middle. Click its keys, see its lights, and set everything below it. Light or dark, Flat or Glass. The old window is gone.
+- **One Save and one Undo** for everything, a list of changed keys with *Put back*, and earlier keymaps you can go back to.
+- **A complete settings backup** in one file; the app also makes one by itself before every keyboard update.
+
+### Screen
+- **Page menu:** Fn + knob opens a list of all pages; press the knob to open one. Two layouts, five kinds of icons.
+- **New looks for the built-in pages:** Glass, Calm or Classic.
+- **Films as theme backgrounds**, about half a minute at up to 60 pictures a second, and themes up to 9.25 MB (it was 2).
+- **Live parts in themes:** figures, signs and lights that come and go by themselves over a film, with the time, a notification, Caps Lock or the weather.
+- **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm.
+- **Smoother:** 60 pictures a second on the cable, 47 on battery; heavy themes draw about twice as fast.
+- **Uploads are much faster**, and an update of the screen sends only what is new.
+
+### Keyboard
+- **Game mode**, SOCD per game, and **smooth steering** with your keys as an Xbox controller.
+- **Battery log** with a graph and the time left. **Switch health** shows worn switches and filters keys that type double.
+- **Cat mode**, two jobs on one key, macros with blanks, and *Save what you just typed*.
+- **Changed:** the screen is worked with Fn + knob. Ctrl + knob is Ctrl + volume again.
+
+### Fixed
+- A firmware update no longer wipes your keymap, macros and settings.
+- The connection to the app could stop during an upload until the keyboard was plugged in again.
+- The theme stood still for a moment some seconds after a Bluetooth connection.
+- The knob needed two clicks for one step.
+
+### Please know
+- Tested on one keyboard with Windows 11. What was tried on the keyboard and what was not is marked in the detailed list below ([HW] or [built]).
+- The app is not code-signed, so Windows may warn.
+
+## Detailed changes in v1.1.0
+
+- **Uploads:** the app sends two pieces ahead and the keyboard answers once for each; every report is scrambled. Needs the new keyboard and screen firmware; with older ones the app uses the way it knew. Details: [docs/screen-transfer-speed.md](docs/screen-transfer-speed.md). A theme of 6.7 MB takes 113 s, 60 KB/s (1.0: about 10 KB/s). **[HW]** Typing works meanwhile. When a screen refuses, the app goes on the older way. **[HW]** With the newest screen firmware it sends 64 pieces ahead, so erasing no longer stops the line: 8 MB in 105 s, 136 before **[HW]**.
+- **The first screen update from 1.0 or from the original firmware takes about half as long**, the full backup before it too **[calculated; the faster writing itself: HW]**.
+- **Fixed:** a theme from before 1.1 came back on the screen when an upload was stopped. **[built]**
+- **Fixed:** some data is damaged on the USB cable far more often than other data, and after three tries Windows sent nothing more until the keyboard was plugged in again. Scrambling the data avoids that (760,000 of the worst reports and a 7.7 MB theme without a stop **[HW]**), and if it happens all the same the app restarts the keyboard by itself, waits until it has gone and come back, and goes on (**[built]**).
+- **Screen updates send only what is new;** what the screen has already is copied there. Everything is still checked before it is installed. 21 s for a small change (was 69). **[HW]**
+- **Fixed:** two messages about the Bluetooth link ("BLE ON", "BLE LINK OK") stopped the theme for a moment. They are gone; the app shows the state of the link. **[HW]** (a film kept moving while the PC connected)
+- **Updating from 1.0:** the app keeps a copy of the part of the screen that holds its radio data before it writes the bigger firmware. Tested against a model of the screen module, not on a keyboard from 1.0.
+- **Fixed:** at the start the app sometimes said "The keyboard did not answer" and connected a few seconds later: it took an answer to the live screen data for the one it was waiting for. **[HW]** (6 of 6 starts connect at once; before, 5 of 8 failed first)
+- **Switch health is calmer:** a key needs at least 3 doubles and 1 in 500 presses to be watched, 5 and 1 in 100 to be called worn. The filter of a key goes away again after 1,000 clean presses. **[built]**
+- **Fixed:** a click of the knob on the screen could be lost while the keyboard was sending much to it, as during an upload. Up to 8 clicks now wait for up to half a second. Needs the new keyboard firmware. **[built]**
+- **The Lights page is easier on the graphics card:** at most 57 redraws a second (before up to 86, measured off screen), and none while nothing moves.
+- **Fixed in the new window:** the arrow keys jumped between the rows of the keyboard; Enter did not press a button; a slow second click on a list opened it again.
 - **Game mode** (Fn+G, or by itself while the PC app runs and a game is in front): the Windows key does nothing, combos pause, tap dance keys send their single-tap key at once, and the 2.4 GHz link stays awake. Each part can be switched off. **[built]**
 - **SOCD per game:** on, off or the saved setting. Off for Counter-Strike 2 by default. **[built]**
 - **Smooth steering** for racing games (Fn+J or per game, cable only): the keyboard can show up as an Xbox controller too, and your driving keys work it. The wheel turns gradually with an adjustable gentle start, a precision key holds a smaller angle, slides are caught at their own speed, pedals press gradually, and other keys become controller buttons. Settings can differ per game. In games that share their speed, the app can reduce steering at high speed. Off until you switch it on. **[built]**
-- **Battery log:** the keyboard records its battery level; the new Battery page shows a graph, the time left and the use per day of the last times on battery. **[built]**
+- **Battery log:** the keyboard records its battery level; the new Battery page shows a graph, the time left and the use per day of the last times on battery. **[HW]**
 - The new window draws every light effect as the keyboard shows it: rainbow chevron, reactive, snow and the two audio effects too. Tested in the app only.
 - The screen in the app moves by itself, 20 pictures a second as on the keyboard (it was 2), and pauses while the window is minimised or in the tray. *Play the movement* switches it off. Tested in the app only.
-- **Themes up to 9.25 MB** instead of 2 MB. The storage of the screen is divided anew: a theme or GIF already on the screen stays until you send a new one. The maker's own pictures are no longer shown. The new storage runs on the owner's keyboard; a theme over 2 MB has not been sent yet. **[built]**
+- **Themes up to 9.25 MB** instead of 2 MB. The storage of the screen is divided anew: a theme or GIF already on the screen stays until you send a new one. The maker's own pictures are no longer shown. The new storage runs on the owner's keyboard; themes of 3.7 and 6.7 MB were sent. **[HW]**
 - **Films as theme backgrounds:** a theme can play a film of about half a minute, up to 60 pictures a second, with the clock, the text, snow and stars live on top. `tools/film/make_film.py` makes one from pictures; see [docs/screen-films.md](docs/screen-films.md). **[HW]** on the cable; not tried on battery.
+- **Live parts over a film:** up to 96 pictures in a theme that fall, fade, flicker or light up when the time, the notifications, Caps Lock, the connection, the battery or the weather changes. **[HW]** for three themes: 6.3 to 6.6 ms a picture, none of 624 late. The parts for the weather and the battery are only tested on the PC; see [docs/screen-parts.md](docs/screen-parts.md).
+- **The clock Milled:** the first page while no theme is stored and the look is Glass (silver) or Calm (gunmetal); Classic keeps the plain clock. The ring round the number of notifications lights up when one arrives. **[built]**
 - **Heavy themes draw about twice as fast** (Black Hole 33 to 15 ms a step, Cataclysm 68 to 30), with the same picture. **[HW]**
 - **The screen refreshes 60 times a second on the cable** (47 on battery, as before). **[HW]** on the cable; the change to 47 on battery is not tried yet.
 - **Screen keys:** hold Fn+Backspace (or Fn+Esc) for half a second to go straight to the home page. Needs both new firmwares. **[built]**
 - **Changed: Fn + knob works the whole screen**, Ctrl + knob no longer does: turn = move, press = select, hold = back, hold on = the home page. Ctrl + knob is Ctrl + volume again. A saved keymap gets the new knob keys by itself, unless you had put something else than the volume there. **[built]**
-- **Page menu on the keyboard's screen:** Fn + knob opens a list of every page and chooses in it, a press of the knob (or Fn+Enter) opens the page. As a List or as a Knob, with five kinds of icons: Screen > Pages > Look and page menu in the app; the screen remembers it. In a test version of the screen firmware only. **[built]**
-- **Looks for the screen's ten built-in pages:** Glass (your status page out of focus behind clear panels), Calm (near black, one colour) or Classic (as before). Screen > Pages > Look and page menu; the preview shows the same pixels as the screen will. Needs the test version of the screen firmware; older ones keep Classic. The uploading page and the empty picture page follow the look too (not seen during a real upload yet). On the keyboard; a page takes 0.05 to 0.18 s to come up there. **[built]**
+- **Page menu on the keyboard's screen:** Fn + knob opens a list of every page and chooses in it, a press of the knob (or Fn+Enter) opens the page. As a List or as a Knob, with five kinds of icons: Screen > Pages > Look and page menu in the app; the screen remembers it. **[HW]**
+- **Looks for the screen's ten built-in pages:** Glass (your status page out of focus behind clear panels), Calm (near black, one colour) or Classic (as before). Screen > Pages > Look and page menu; the preview shows the same pixels as the screen will. Older screen firmware keeps Classic. The uploading page and the empty picture page follow the look too (not seen during a real upload yet). On the keyboard; a page takes 0.05 to 0.18 s to come up there. **[built]**
 - **Fixed:** a theme's own page with PC values was called "Theme page 1" in the app and "Theme page 2" in the screen's page menu. It is now *System information* (*System info* on the screen), like the screen's own one. **[built]**
 - **Fixed:** the page menu stood still after a press of the knob over the notifications page: the press started reading the notifications behind the menu, and every click after it turned those. An open menu has all keys first now. **[HW]**
-- **Screen updates show their progress on the screen:** *Uploading firmware* with a percentage and a bar, then *Installing firmware*. The screen keeps working from the old version until the new one has arrived and is checked. The first update to such a version still goes the older way, with a dark screen. In the test version of the screen firmware only. **[HW]**
+- **Screen updates show their progress on the screen:** *Uploading firmware* with a percentage and a bar, then *Installing firmware*. The screen keeps working from the old version until the new one has arrived and is checked. The first update to such a version still goes the older way, with a dark screen. **[HW]**
 - **Fixed:** after a restart the screen switched its fast drawing off, and then the page menu did not open. Its clock was behind after the work at the start, so a normal transfer looked stuck. **[HW]**
 - **Fixed:** the knob needed two clicks for one step, in the screen's menu and for the volume. It gives two signal steps for each click, and QMK expects four. Needs the new keyboard firmware **[HW]**
 - **Fixed:** with the look Glass or Calm the System information page could stay in the old style, because the theme brought its own copy. The screen's own page takes its place now, unless you gave the page your own colours. Send the theme once more. **[built]**
-- **Switch health:** the keyboard counts presses and contact bounces per key (never what you typed), and the app shows the worn switches on a coloured keyboard. A key that types double once is filtered by itself from then on, with no delay on the press; clean presses of such a key no longer count as bounces. The most used and never used keys come with it. **[built]**
+- **Switch health:** the keyboard counts presses and contact bounces per key (never what you typed), and the app shows the worn switches on a coloured keyboard. A key that types double once is filtered by itself from then on, with no delay on the press; clean presses of such a key no longer count as bounces. The most used and never used keys come with it. **[HW]**
 - **Cat mode:** a paw on the keys locks the keyboard until you hold both Shift keys for a second. Off until you switch it on; Fn+B locks by hand. **[HW]**
 - **Save what you just typed:** Fn+M turns the last keys into a macro, Fn+comma plays it. Off until you switch it on in the app. **[HW]**
 - **Macros with blanks:** a macro can stop where you type something yourself; Tab goes on. **[built]**
@@ -47,7 +102,7 @@ Test status tags (from [docs/testing.md](docs/testing.md)):
 - **Faster screen:** animated themes no longer lose steps (seen on a heavy theme) **[HW]**; the first picture comes sooner and the page key works at once **[built]**.
 - Short transitions (about 0.2 s): the menu's mark glides to the chosen page, areas and settings open and close softly, pages slide in a little. *Smooth animations* (Appearance) turns them off.
 - The app's menu names its author: By Athomix.
-- **The app has a new window:** your keyboard, drawn as it is, stays in the middle; you choose keys on it, its lights and new legends show on it, and the settings lie below. All pages, light and dark, flat and glass. On Windows 11 its title bar has the colour of the window. The three lamps of the drawn keyboard show when the app connects (a light runs to and fro) and saves (from the middle outwards, then a flash). The window before it is deprecated: it still opens with `--old`, gets nothing new and will be removed.
+- **The app has a new window:** your keyboard, drawn as it is, stays in the middle; you choose keys on it, its lights and new legends show on it, and the settings lie below. All pages, light and dark, flat and glass. On Windows 11 its title bar has the colour of the window. The three lamps of the drawn keyboard show when the app connects (a light runs to and fro) and saves (from the middle outwards, then a flash). The window before it is gone.
 - **Fixed:** a firmware update no longer wipes your keymap, macros and settings, when they were saved by v1.0.0 or newer. **[built]**
 - The macro memory is 100 bytes smaller.
 

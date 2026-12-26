@@ -12,6 +12,7 @@
 // handler and again in send_cmd().
 
 #include "zd_screen_rom.h"
+#include "zd_scramble.h"
 
 #include <string.h>
 
@@ -384,6 +385,7 @@ void zd_screen_rom_task(void) {
 //   sub 5 leave:  only while open: leave the boot loader, the module starts its firmware
 //   sub 7 erase:  only while open: 4 KB block at [2..5] (4 KB aligned, inside the test window); reply [2] = 1 if sent
 //   sub 8 stage:  [2..3] offset, [4] count (1..26), [5..] bytes into the write buffer; reply [2] = 1 if taken
+//   sub 14 stage: as sub 8, scrambled: [5] seed, up to 25 bytes from [6] on (zd_scramble.h)
 //   sub 9 write:  only while open: write [6..7] staged bytes (1..256) at [2..5] (inside the test window); reply [2] = 1 if sent
 //   sub 10 query: only while open: [2] = 0x1B (flash status) or 0x23 (flash ID); reply [2] = 1 if sent.
 //                 The raw 7-byte answer is in the status report [25..31].
@@ -515,14 +517,20 @@ bool zd_screen_rom_hid(uint8_t *data, uint8_t length) {
             r[2] = 1;
             break;
         }
-        case 8: {
-            uint16_t off = data[2] | ((uint16_t)data[3] << 8);
-            uint8_t  n   = data[4];
-            r[2]         = 0;
-            if (n == 0 || n > 26 || off + n > sizeof(rom.wbuf)) {
+        case 8:
+        case 14: {
+            uint16_t off  = data[2] | ((uint16_t)data[3] << 8);
+            uint8_t  n    = data[4];
+            uint8_t  at   = data[1] == 14 ? 6 : 5;
+            r[2]          = 0;
+            if (n == 0 || n > 31 - at || off + n > sizeof(rom.wbuf)) {
                 break;
             }
-            memcpy(&rom.wbuf[off], &data[5], n);
+            if (data[1] == 14) {
+                zd_unscramble(&rom.wbuf[off], &data[at], n, data[5], off);
+            } else {
+                memcpy(&rom.wbuf[off], &data[at], n);
+            }
             if (rom.step == ZD_ROM_OPEN) {
                 rom.open_at = timer_read32();
             }

@@ -53,17 +53,29 @@ def moved(p, x, y, k=1):
 
 
 # ------------------------------------------------------------ one cutter: every line one width, round ends (Milled)
-def cutter(d, w, h, t, k=.72):
+def strokes(d, w, h, t, k=.72):
+    """The way the cutter goes for each figure: one or two lines, drawn in this order."""
     a, b, c, e = t / 2, t / 2, w - t / 2, h - t / 2
-    if d == "0":
-        return pen(oval(a, b, c, e, k), t)
+    W, H, m = c - a, e - b, (a + c) / 2
+    if d == "0": return [oval(a, b, c, e, k)]
     if d == "1":
         x = w * .62
-        return pen(line((x - w * .40, b + h * .20), (x, b), (x, e)), t)
-    if d == "9":
-        m = b + (e - b) * .60
-        return join(pen(oval(a, b, c, m, .64), t), pen(line((c, (b + m) / 2), (c, e - (c - a) * .62), (c, e - (c - a) * .18, c - (c - a) * .25, e, (a + c) / 2, e), (a + (c - a) * .22, e, a + (c - a) * .08, e - h * .05, a + (c - a) * .02, e - h * .10)), t))
+        return [line((x - w * .40, b + h * .20), (x, b), (x, e))]
+    if d == "2": return [line((a, b + H * .24), (a, b + H * .09, a + W * .20, b, m, b), (c - W * .18, b, c, b + H * .10, c, b + H * .25), (c, b + H * .47, a + W * .16, e - H * .32, a, e), (c, e))]
+    if d == "3": return [line((a, b + H * .19), (a + W * .04, b + H * .07, a + W * .22, b, m, b), (c - W * .16, b, c - W * .03, b + H * .09, c - W * .03, b + H * .22), (c - W * .03, b + H * .37, c - W * .22, b + H * .46, m - W * .10, b + H * .46), (c - W * .14, b + H * .46, c, b + H * .57, c, b + H * .73), (c, e - H * .09, c - W * .20, e, m, e), (a + W * .20, e, a + W * .02, e - H * .08, a, e - H * .21))]
+    if d == "4": return [line((a + W * .56, b), (a, e - H * .27), (c, e - H * .27)), line((a + W * .74, b + H * .44), (a + W * .74, e))]
+    if d == "5": return [line((c - W * .06, b), (a + W * .10, b), (a + W * .04, b + H * .47), (a + W * .20, b + H * .38, a + W * .34, b + H * .355, m, b + H * .355), (c - W * .14, b + H * .355, c, b + H * .48, c, b + H * .67), (c, e - H * .12, c - W * .18, e, m - W * .02, e), (a + W * .20, e, a + W * .04, e - H * .06, a, e - H * .17))]
+    if d == "7": return [line((a, b), (c, b), (c - W * .10, b + H * .24, a + W * .32, b + H * .55, a + W * .28, e))]
+    if d == "8": return [oval(a + W * .06, b, c - W * .06, b + H * .45, .64), oval(a, b + H * .45, c, e, .64)]
+    if d in "69":
+        q = b + (e - b) * .60
+        p = [oval(a, b, c, q, .64), line((c, (b + q) / 2), (c, e - (c - a) * .62), (c, e - (c - a) * .18, c - (c - a) * .25, e, (a + c) / 2, e), (a + (c - a) * .22, e, a + (c - a) * .08, e - h * .05, a + (c - a) * .02, e - h * .10))]
+        return p if d == "9" else [QTransform(-1, 0, 0, -1, w, h).map(x) for x in p][::-1]
     raise ValueError(d)
+
+
+def cutter(d, w, h, t, k=.72):
+    return join(*(pen(p, t) for p in strokes(d, w, h, t, k)))
 
 
 # ------------------------------------------------------------ a flat nib: small figures and capital figures (Lower case)
