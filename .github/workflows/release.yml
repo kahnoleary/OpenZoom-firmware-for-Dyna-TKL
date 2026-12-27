@@ -31,7 +31,16 @@ jobs:
       - name: Toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi make git python3-pip dfu-util
+          sudo apt-get install -y make git python3-pip dfu-util zstd
+          # the compiler the files are tested with (qmk_toolchains, gcc 15.2.0), for the keyboard and the screen. Ubuntu's own gcc makes
+          # another keyboard file than the tested one, and the screen's clock code must fit 336 bytes of RAM to the byte (docs/screen-update.md)
+          TC=https://github.com/qmk/qmk_toolchains/releases/download/v15.2.0-1/qmk_toolchains-gcc15.2.0-host_linuxX64.tar.zst
+          mkdir -p "$RUNNER_TEMP/tc" && curl -fsSL "$TC" -o "$RUNNER_TEMP/tc.tar.zst"
+          echo "6b136919e3526f3f373e91f7d011a006e968a3169262d33cf6efa3e6c605c3ca  $RUNNER_TEMP/tc.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/tc.tar.zst" -C "$RUNNER_TEMP/tc"
+          GCC=$(find "$RUNNER_TEMP/tc" -name arm-none-eabi-gcc -type f | head -1)
+          dirname "$GCC" >> "$GITHUB_PATH"
+          "$GCC" --version | head -1
       - name: QMK tree (AT32F405 support, pinned commit)
         run: |
           git clone "$QMK_REPO" qmk
@@ -47,18 +56,10 @@ jobs:
           ( cd out && sha256sum openzoom_tkl_dyna.bin | tee openzoom_tkl_dyna.bin.sha256 )
       - name: Screen firmware
         run: |
-          # the same compiler the image is tested with (qmk_toolchains, gcc 15.2.0): the clock code must fit 336 bytes of RAM to the byte,
-          # and another gcc version makes it a few bytes larger (docs/screen-update.md)
-          TC=https://github.com/qmk/qmk_toolchains/releases/download/v15.2.0-1/qmk_toolchains-gcc15.2.0-host_linuxX64.tar.zst
-          mkdir -p "$RUNNER_TEMP/tc" && curl -fsSL "$TC" -o "$RUNNER_TEMP/tc.tar.zst"
-          echo "6b136919e3526f3f373e91f7d011a006e968a3169262d33cf6efa3e6c605c3ca  $RUNNER_TEMP/tc.tar.zst" | sha256sum -c -
-          sudo apt-get install -y zstd && tar --zstd -xf "$RUNNER_TEMP/tc.tar.zst" -C "$RUNNER_TEMP/tc"
-          GCC=$(find "$RUNNER_TEMP/tc" -name arm-none-eabi-gcc -type f | head -1); export PATH="$(dirname "$GCC"):$PATH"
-          arm-none-eabi-gcc --version | head -1
           ( cd firmware/screen/app && MENU=1 BLE=1 OUT=openzoom_screen PYTHON=python3 sh build.sh )
           # whole (menu, films, progress of an update) and without radio words: the PC app takes those from the user's own module
           python3 tools/check_screen_image.py firmware/screen/app/openzoom_screen.bin
-          python3 firmware/screen/app/test/path_check.py firmware/screen/app/openzoom_screen.elf "$(dirname "$GCC")/arm-none-eabi-objdump"
+          python3 firmware/screen/app/test/path_check.py firmware/screen/app/openzoom_screen.elf "$(command -v arm-none-eabi-objdump)"
           cp firmware/screen/app/openzoom_screen.bin "out/openzoom_screen_$TAG.bin"
           ( cd out && sha256sum "openzoom_screen_$TAG.bin" | tee "openzoom_screen_$TAG.bin.sha256" )
       - uses: actions/upload-artifact@v7
