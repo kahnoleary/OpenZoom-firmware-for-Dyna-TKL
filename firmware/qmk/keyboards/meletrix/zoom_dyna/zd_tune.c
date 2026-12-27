@@ -18,6 +18,7 @@
 #include "zd_layerlight.h"
 #include "zd_themelight.h"
 #include "zd_game.h"
+#include "zd_lamps.h"
 #include "zd_steer.h"
 #include "zd_xpad.h"
 #include "zd_batlog.h"
@@ -48,6 +49,7 @@
 #define STEER_VALUE_ID 11 // OpenZoom: smooth steering, see zd_steer.h
 #define BATLOG_VALUE_ID 12 // OpenZoom: battery log (read only), see zd_batlog.h
 #define SMART_VALUE_ID 13 // OpenZoom: switch health, macros, cat mode, Mod-Tap, see zd_smart.h
+#define LAMPS_VALUE_ID 14 // OpenZoom: the three lamps above the arrow keys show what the app does, see zd_lamps.h
 #define SOCD_VALUE_ID 5 // OpenZoom: SOCD cleaning, see zd_socd.h
 
 typedef struct {
@@ -210,6 +212,11 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
         }
         if (data[2] == SMART_VALUE_ID) {
             if (data[0] == id_custom_set_value ? zd_smart_set(data[3], &data[4]) : zd_smart_get(data[3], &data[4])) return;
+            data[0] = id_unhandled;
+            return;
+        }
+        if (data[2] == LAMPS_VALUE_ID) {
+            if (data[0] == id_custom_set_value ? zd_lamps_set(data[3], &data[4]) : zd_lamps_get(data[3], &data[4])) return;
             data[0] = id_unhandled;
             return;
         }

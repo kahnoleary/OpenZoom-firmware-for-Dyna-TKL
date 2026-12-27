@@ -90,11 +90,14 @@ class KeyboardBridge(QObject):
 
         def go():
             try:
+                via = self.via if saves else None
+                self._lamps(via, "saving")
                 try:
                     r = work()
                 finally:
                     if saves:
                         self._back.emit(lambda: self._saving(-1))
+                        self._lamps(via, "done")
             except (V.TransportError, V.ViaError) as e:
                 if not quiet:
                     self._back.emit(lambda err=e: self.message.emit("%s failed: %s" % (what, err), False))
@@ -110,6 +113,12 @@ class KeyboardBridge(QObject):
             if done:
                 self._back.emit(lambda: done(r))
         self._ex.submit(go)
+
+    @staticmethod
+    def _lamps(via, what):
+        """The three lamps on the keyboard do what the drawn ones do (Trio.qml), unless movement is switched off in the app."""
+        if via is not None and settings.load().get("animations") is not False:
+            via.lamps(what)
 
     def _saving(self, n):
         was, self._saves = self._saves > 0, self._saves + n
@@ -172,6 +181,7 @@ class KeyboardBridge(QObject):
                 return None
             try:
                 r = {"tr": tr, "via": via, "fw": via.firmware_version()}
+                self._lamps(via, "connecting")
                 n = max(1, min(8, via.layer_count()))
                 r["layers"] = n
                 r["keymap"] = via.read_keymap(n)
@@ -196,8 +206,10 @@ class KeyboardBridge(QObject):
                             themelight.push(via, fr[0])
                         except Exception as e:
                             ble_feed._note("theme lights: %s" % e, "screen.log")
+                self._lamps(via, "done")
                 return r
             except Exception:
+                self._lamps(via, "stopped")
                 try:
                     tr.close()
                 except Exception:

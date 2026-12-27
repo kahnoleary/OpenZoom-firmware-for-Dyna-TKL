@@ -85,5 +85,21 @@ int main(void) {
         assert(!zd_nav_knob(&n, true, t) && zd_nav_back(&n, true, t + 10) == ZD_NAV_BACK); // a back key at the same time: each its own
         assert(zd_nav_task(&n, t + ZD_NAV_KNOB_BACK_MS + 10) == ZD_NAV_BACK && zd_nav_task(&n, t + 510) == ZD_NAV_HOME);
     }
+    for (uint32_t t = 0xFFFFFE00u, k = 0; k < 2; k++, t = 9000) { // a held page key goes on until it is let go
+        zd_nav_t n = {0};
+        zd_nav_page(&n, 2, true, t);
+        for (uint32_t i = 0; i <= 2000; i++) {
+            uint8_t go = zd_nav_roll(&n, t + i, true);
+            assert(go == (i >= ZD_NAV_ROLL_AFTER_MS && (i - ZD_NAV_ROLL_AFTER_MS) % ZD_NAV_ROLL_MS == 0 ? 2 : 0));
+        }
+        zd_nav_page(&n, 1, true, t + 2000); // the other one as well: that one counts, and the first one's release does not end it
+        zd_nav_page(&n, 2, false, t + 2010);
+        assert(!zd_nav_roll(&n, t + 2399, true) && zd_nav_roll(&n, t + 2400, true) == 1);
+        assert(!zd_nav_roll(&n, t + 2550, false) && !zd_nav_roll(&n, t + 2551, true) && zd_nav_roll(&n, t + 2700, true) == 1); // a full line: left out
+        zd_nav_page(&n, 1, false, t + 2800);
+        assert(!zd_nav_roll(&n, t + 9000, true));
+        zd_nav_page(&n, 2, true, t), zd_nav_page(&n, 2, false, t + 100); // a tap: only its own step
+        assert(!zd_nav_roll(&n, t + 5000, true));
+    }
     puts("nav tests passed");
 }

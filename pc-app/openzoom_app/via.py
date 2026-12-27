@@ -47,6 +47,8 @@ STEER_BUTTONS = (("A", 0x1000), ("B", 0x2000), ("X", 0x4000), ("Y", 0x8000), ("L
 BATLOG_VALUE_ID = 12  # zd_tune.c BATLOG_VALUE_ID: battery log, read only (zd_batlog.h)
 SMART_VALUE_ID = 13  # zd_tune.c SMART_VALUE_ID: switch health, macros after the fact, cat mode, Mod-Tap (zd_smart.h)
 SMART_FIELDS = ("health", "retro_s", "retro_slot", "cat", "tap")  # zd_smart_t
+LAMPS_VALUE_ID = 14  # zd_tune.c LAMPS_VALUE_ID: the three lamps above the arrow keys show what the app does (zd_lamps.h)
+LAMPS = {"connecting": 1, "done": 2, "saving": 3, "stopped": 4}
 EXTRAS_VALUE_ID = 6  # zd_tune.c EXTRAS_VALUE_ID: sub = (table << 4) | index, then the entry bytes (zd_extras.h)
 SOCD = {"pairs": 4, "modes": [(0, "Off"), (1, "Last key wins"), (2, "Neutral (both = nothing)"), (3, "First key wins")]}
 TOOL_DFU, DFU_MAGIC = 9, 0xD5  # OpenZoom: starts the flash-mode (DFU) bootloader after ~300 ms; the keyboard disappears from USB
@@ -456,6 +458,19 @@ class Via:
             else:
                 raise TransportError("The keyboard did not answer.")
         return [got[bytes(r[:6])] for r in reports]
+
+    no_lamps = False
+
+    def lamps(self, what):
+        """The keyboard's own three lamps move as the ones in the app do. Only for the eye: never raises, and firmware without it is asked once."""
+        if self.no_lamps:
+            return
+        try:
+            self.custom_set(CH_TOOL, LAMPS_VALUE_ID, 0, LAMPS[what])
+        except ViaError:
+            self.no_lamps = True
+        except TransportError:
+            pass                                    # what comes next says so
 
     def enter_dfu(self):
         """Ask the firmware to start its DFU bootloader. The keyboard then leaves USB, so a late or missing reply is normal."""

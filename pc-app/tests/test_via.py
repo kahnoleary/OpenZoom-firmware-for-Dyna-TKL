@@ -191,3 +191,27 @@ def test_custom_keycode_parse():
     for bad in ("", "0x", "12345", "xyz", "-1", None):
         assert V.parse_custom_keycode(bad) is None
     assert V.is_risky_keycode(0x7C00) and V.is_risky_keycode(0x7C03) and not V.is_risky_keycode(0x0004)
+
+
+def test_lamps_never_get_in_the_way():
+    """0x07, tool channel, id 14, sub 0, what. Firmware without them is asked once; a cable pulled out is told by what comes next."""
+    asked = []
+
+    class T:
+        answer = None
+
+        def exchange(self, d):
+            asked.append(bytes(d[:5]))
+            if self.answer == "gone":
+                raise V.TransportError("gone")
+            return bytes([V.UNHANDLED]) + bytes(31) if self.answer == "old" else bytes(d)
+    t = T()
+    v = V.Via(t)
+    v.lamps("connecting")
+    assert asked == [bytes((7, V.CH_TOOL, 14, 0, 1))]
+    t.answer = "gone"
+    v.lamps("saving")
+    t.answer = "old"
+    v.lamps("done")
+    v.lamps("saving")
+    assert len(asked) == 3

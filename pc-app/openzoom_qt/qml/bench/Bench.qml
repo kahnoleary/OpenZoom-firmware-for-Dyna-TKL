@@ -66,24 +66,23 @@ C.ApplicationWindow {
             Tabs { id: sections; objectName: "sections"; label: "Sections"; anchors.horizontalCenter: parent.horizontalCenter; y: 14; px: Ui.head; gap: win.width < 1160 ? 26 : 40
                 model: win.areas.slice(0, 4).map(function (s) { return s.name }); current: nav.section < 4 ? nav.section : -1; onPicked: (i) => win.section(i) }
             Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                component Word: C.AbstractButton { id: wd; property int section: 4; default property alias parts: r.data
+                component Word: C.AbstractButton { id: wd; property string page: ""; default property alias parts: r.data
                     height: 36; width: r.width + 20; hoverEnabled: true; focusPolicy: Qt.StrongFocus; HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle { radius: Ui.r; color: wd.hovered || menu.visible ? Ui.hover : "transparent"; Behavior on color { ColorAnimation { duration: Ui.press } } }
+                    background: Rectangle { radius: Ui.r; color: wd.hovered || (menu.item && menu.item.visible) ? Ui.hover : "transparent"; Behavior on color { ColorAnimation { duration: Ui.press } } }
                     Row { id: r; x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 9 }
-                    onClicked: menu.visible ? menu.close() : menu.open()
-                    Rare { id: menu; section: wd.section; y: wd.height + 6; x: wd.width - width }
+                    onClicked: page !== "" ? nav.go(page) : menu.item.visible ? menu.item.close() : menu.item.open()
+                    Loader { id: menu; active: wd.page === ""; sourceComponent: Component { Rare { parent: wd; y: wd.height + 6; x: wd.width - width } } }
                     Ring { on: wd.visualFocus } }
-                Word { objectName: "keyboardMenu"; section: 4; Accessible.name: "Keyboard: " + board.linkSays.short
+                Word { objectName: "keyboardWord"; page: "connection"; Accessible.name: "Keyboard: " + board.linkSays.short
                     property var bat: services.battery.summary()
                     id: kw
                     Connections { target: services.battery; function onChanged() { kw.bat = services.battery.summary() } }
                     Row { id: lamps; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                         Repeater { model: 3; Lamp { s: 6.5; soft: false; fill: [three.a, three.b, three.c][index] } } }
                     Tx { objectName: "linkWord"; anchors.verticalCenter: parent.verticalCenter; text: updater.writing ? "Updating" : board.linkSays.short; Accessible.ignored: true }
-                    Tx { visible: board.link === "on" && kw.bat.percent >= 0; anchors.verticalCenter: parent.verticalCenter; text: kw.bat.percent + " %" + (kw.bat.charging && win.width >= 1160 ? ", charging" : ""); color: Ui.dim; Accessible.ignored: true }
-                    Ic { name: "fold"; s: 13; c: Ui.dim; anchors.verticalCenter: parent.verticalCenter } }
-                Word { objectName: "prefMenu"; section: 5; Accessible.name: "Preferences"
-                    Tx { text: "Preferences"; color: nav.section === 5 ? Ui.ink : Ui.dim; font.weight: nav.section === 5 ? Font.DemiBold : Font.Normal; Accessible.ignored: true } Ic { name: "fold"; s: 13; c: Ui.dim; anchors.verticalCenter: parent.verticalCenter } } } }
+                    Tx { visible: board.link === "on" && kw.bat.percent >= 0; anchors.verticalCenter: parent.verticalCenter; text: kw.bat.percent + " %" + (kw.bat.charging && win.width >= 1160 ? ", charging" : ""); color: Ui.dim; Accessible.ignored: true } }
+                Word { objectName: "prefMenu"; Accessible.name: "Preferences"
+                    Tx { text: "Preferences"; color: nav.section >= 4 ? Ui.ink : Ui.dim; font.weight: nav.section >= 4 ? Font.DemiBold : Font.Normal; Accessible.ignored: true } Ic { name: "fold"; s: 13; c: Ui.dim; anchors.verticalCenter: parent.verticalCenter } } } }
 
         // ---- the keyboard: it never leaves; for long pages it goes to the left and makes room
         Board { id: kb; objectName: "board"; u: win.u; transformOrigin: Item.TopLeft; y: 62

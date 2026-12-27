@@ -66,9 +66,9 @@ out["found"] = sum(h.count("1") for h in board.found("volume")); out["nothing fo
 rest(); QTest.keyClick(w, Qt.Key_Right); QTest.keyClick(w, Qt.Key_Down); rest(.1); out["arrows chose"] = kb.property("sel") >= 0
 QTest.keyClick(w, Qt.Key_Tab); rest(.1); out["tab moves on"] = w.activeFocusItem() is not None and w.activeFocusItem().objectName() != "board"
 menus = []
-for n in ("keyboardMenu", "prefMenu"):
+for n in ("prefMenu",):
     m = item(n); QMetaObject.invokeMethod(m, "click"); rest(.3); pop = next(o for o in m.findChildren(QObject) if o.metaObject().className().startswith("Rare")); menus.append([pop.property("height"), len(pop.property("pages").toVariant() if hasattr(pop.property("pages"), "toVariant") else pop.property("pages"))]); QMetaObject.invokeMethod(pop, "close"); rest(.2)
-out["menus"] = menus
+out["menus"] = menus; QMetaObject.invokeMethod(item("keyboardWord"), "click"); rest(.2); out["the link word goes to"] = nav.page; nav.go("keymap"); rest(.2); out["lamps on the keyboard"] = [S.via.lamp_log[:2], sorted(set(S.via.lamp_log[2:]))]
 be = item("keysBench")
 for p in ("shape", "changes", "jobs"): be.setProperty("pane", p); rest(.2)
 b.set("animations", False); rest(.1); k.setOption("split_space", True); rest(.1); b.set("animations", True); k.setOption("split_space", False); rest(.6)
@@ -101,6 +101,20 @@ nav.go("keymap"); rest(.2)
 S.set("plugged", False); out["lost"] = until(lambda: board.link == "lost"); out["kept"] = board.code(0, caps)
 S.set("plugged", True); out["back"] = until(lambda: board.link == "on")
 gal = QQmlComponent(e); gal.setData(b'import QtQuick\nimport "file:///%(bench)s"\nGallery { width: 900; height: 900 }', QUrl()); one = gal.create(); out["gallery"] = [x.toString() for x in gal.errors()]
+# Milled, the clock in the screen firmware: in the list like a theme, but nothing is uploaded
+from types import SimpleNamespace
+from openzoom_app import oza
+frames, was = [], (oza.theme_area, oza.delete_theme, t._run, t._with_lights)
+gone = []
+oza.theme_area = lambda l: 1; oza.delete_theme = lambda l: gone.append(1) or True
+t._run = lambda job, text: job(SimpleNamespace(send=frames.append)); t._with_lights = lambda img, tr, up, radio=False: up() or ""
+t.setState("page", "Status page"); t.set("bp_look", 0); t.applyPreset("Milled (built in)"); t.send()
+out["milled"] = [t.presetNames[0] == t.preset, t.get("bp_look"), t.metal, len(gone), frames[-1][-2] if frames else None]
+silver = t.image.copy(); seconds = t.get("seconds"); t.set("seconds", not seconds); t.set("bp_look", 2); t.refresh()
+out["milled stays"] = [t.preset == "Milled (built in)", t.get("seconds") == seconds, t.metal, t.image != silver, t.exportThemeFile("x.ozt") == "", t.layoutList == []]
+t.send(); out["gunmetal sent"] = [len(gone), frames[-1] != frames[0]]
+t.applyPreset("Classic"); out["milled left"] = [t.milled, t.preset]
+oza.theme_area, oza.delete_theme, t._run, t._with_lights = was
 out["said"] = said; print("OUT" + json.dumps(out)); sys.stdout.flush(); os._exit(0)
 '''
 
@@ -138,6 +152,11 @@ def test_three_lamps_tell_what_goes_on(out):
     assert min(out["lamps while connecting"][:3]) > .8 and max(out["lamps while connecting"][3:]) < .2 and out["lamps connected"] == [1, 1, 1]
 
 
+def test_the_lamps_on_the_keyboard_do_the_same(out):
+    """The app says when it connects and when it saves; nothing is said for a light that is only tried."""
+    assert out["lamps on the keyboard"] == [["connecting", "done"], ["connecting", "done", "saving"]]
+
+
 def test_preview_moves_only_while_the_window_is_seen(out):
     assert out["preview moves"] == [True, True] and out["preview minimised"] == 0 and out["preview back"] and out["preview in the tray"] == 0
     assert out["same picture again"] <= 1                         # a theme that stands still: only the clock, once a second, redraws the window
@@ -149,9 +168,9 @@ def test_every_light_effect_shows_and_moves(out):
     assert {n: v for n, v in e.items() if int(n) in (2, 3, 4, 5, 6, 7, 9, 10, 11) and v[1] is not True} == {}
 
 
-def test_menus_at_the_top_show_every_line(out):
-    """A Popup of the templates has no height of its own: the menu had no background and only its first line."""
-    assert [h for h, _ in out["menus"]] == [n * 34 + 12 for _, n in out["menus"]] and all(n > 1 for _, n in out["menus"])
+def test_the_menu_shows_every_line(out):
+    """All rare pages lie behind Preferences. A Popup of the templates has no height of its own: once the menu had only its first line."""
+    assert out["menus"] == [[9 * 34 + 25, 9]] and out["the link word goes to"] == "connection"
 
 
 def test_the_look_of_the_page_menu_goes_to_the_screen(out):
@@ -189,3 +208,10 @@ def test_title_bar_colours():
     from openzoom_qt import titlebar
     assert titlebar.colorref(QColor("#26292b")) == 0x2B2926
     assert titlebar.over(QColor("#80ffffff"), QColor("#000000")).name() == "#808080"
+
+
+def test_milled_is_in_the_theme_list(out):
+    """The screen's own clock: sending it removes the theme and tells the metal; with the look Classic it would be the plain clock, so Glass comes with it."""
+    assert out["milled"][:4] == [True, 1, 0, 1] and out["milled"][4] is not None
+    assert out["milled stays"] == [True, True, 1, True, True, True]
+    assert out["gunmetal sent"] == [2, True] and out["milled left"] == [False, "Classic"]

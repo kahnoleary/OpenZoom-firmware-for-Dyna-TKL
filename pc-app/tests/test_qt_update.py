@@ -297,6 +297,14 @@ def test_updates_and_recovery_pages_follow_the_stages(app, window):
     ub._set("sc", stage="writing", step=1, frac=0.1, text="Reading the firmware on the module")
     pump(app, lambda: "Cancel the write" in texts())
     assert "Cancel the write" in texts()                           # the page opens the screen's part by itself
+    ub._set("sc", stage="writing", step=0, frac=0.0, text="%s (97 s left)" % F.TOP_OFF)
+    pump(app, seconds=0.3)
+    assert shown("topOff") and "97 s" in texts() and F.TOP_OFF not in texts()       # large, with the time left, and said once
+    if os.environ.get("OZ_SHOTS"):
+        win.grabWindow().save(os.path.join(os.environ["OZ_SHOTS"], "topoff.png"))
+    ub._set("sc", stage="writing", step=1, frac=0.1, text="Reading the firmware on the module")
+    pump(app, seconds=0.2)
+    assert not shown("topOff")
     backend.nav.go("recovery")
     pump(app, lambda: shown("dfu"))
     pump(app, seconds=0.5)                                         # the page before has gone

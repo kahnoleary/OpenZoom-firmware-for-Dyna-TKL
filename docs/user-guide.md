@@ -34,7 +34,7 @@ The complete table, with hold times and test status, is in [keybindings.md](keyb
 | Fn+Space | USB cable only |
 | Fn+Del | Screen on / off |
 | Fn+Esc, Fn+Backspace, Fn+Enter | Screen: back (Esc and Backspace do the same; hold for home) / select |
-| Fn+PgUp, Fn+PgDn | Screen menu down / up |
+| Fn+PgUp, Fn+PgDn | Screen menu down / up; hold to scroll on, round and round |
 | Fn + knob | The whole screen menu: turn = up / down, press = select, hold (0.3 s) = back, hold on (1.2 s) = home. Without Fn the knob is volume and play / pause |
 | Fn+Up / Fn+Down | RGB brightness up / down |
 | Fn+Insert | Show battery level on the number row while held, even with the lights off |

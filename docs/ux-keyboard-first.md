@@ -56,8 +56,7 @@ The keyboard lies in the middle and stays there. What you work with lies below i
 | **Lights** | Whole keyboard, Single keys, Per layer, Brightness and sleep |
 | **Screen** | Theme, Pages, Picture or GIF. The small screen is lifted out of the keyboard and shown large |
 | **Games** | Your games, Steering, Key pairs, Speed |
-| **The status at the top right** (rare) | Connection, Battery, Switch health (on the drawing), Updates, Backup and history, Recovery |
-| **Preferences** (rare) | Appearance, Startup, Logs and about |
+| **Preferences** (rare) | Connection, Battery, Switch health (on the drawing), Updates, Backup and history, Recovery; below a line Appearance, Startup, Logs and about. The status beside it only tells, a click goes to Connection |
 
 All 21 pages have a place. The keyboard shrinks a little on long pages and in small windows; it never leaves.
 

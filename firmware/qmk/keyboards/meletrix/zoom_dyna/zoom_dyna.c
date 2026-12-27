@@ -17,6 +17,7 @@
 #include "zd_layerlight.h"
 #include "zd_themelight.h"
 #include "zd_game.h"
+#include "zd_lamps.h"
 #include "zd_steer.h"
 #include "zd_batlog.h"
 #include "zd_cat.h"
@@ -357,6 +358,7 @@ void housekeeping_task_kb(void) {
     zd_health_task();
     zd_retro_task();
     zd_cat_task();
+    zd_lamps_task();
     nav_task();
     housekeeping_task_user();
 
@@ -395,6 +397,8 @@ static zd_nav_t nav;
 
 static void nav_task(void) {
     uint8_t go = zd_nav_task(&nav, timer_read32());
+    if (go) zd_screen_nav(go);
+    go = zd_nav_roll(&nav, timer_read32(), zd_screen_nav_ready());
     if (go) zd_screen_nav(go);
 }
 
@@ -442,6 +446,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (keycode >= SCR_UP && keycode < SCR_BACK) {
         // Screen directions: 1 up, 2 down, 3 enter (4 back, 5 home: above).
         if (record->event.pressed) zd_screen_nav(keycode - SCR_UP + 1);
+        if (keycode != SCR_ENT && IS_KEYEVENT(record->event)) zd_nav_page(&nav, keycode - SCR_UP + 1, record->event.pressed, timer_read32());
         return false;
     }
     if (record->event.pressed && keycode >= QK_KB_0 && keycode <= QK_KB_31) zd_screen_diag.last_kb_key = keycode - QK_KB_0;
@@ -559,6 +564,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     }
 
     zd_retro_indicators(led_min, led_max);
+    zd_lamps_indicators(led_min, led_max);
     zd_cat_indicators(led_min, led_max);
 
     zw_link_t link = zw_link_state();

@@ -44,8 +44,8 @@ Plugging in the cable switches to USB; unplugging switches to the last wireless 
 | Fn + knob, held 0.3 s | Back; held on to 1.2 s: the home page | **[built]** |
 | Fn+Backspace or Fn+Esc, held for half a second | Straight to the home page. Needs the new screen firmware; an older one only goes back | **[built]** |
 | Fn+Enter | Select | **[HW]** |
-| Fn+PgUp | Menu down | **[HW]** basic |
-| Fn+PgDn | Menu up | **[HW]** basic |
+| Fn+PgUp | Menu down; held: on and on, from the last page to the first | **[HW]** basic; held too |
+| Fn+PgDn | Menu up; held: on and on, from the first page to the last | **[HW]** basic; held too |
 | Fn+Esc | Back | **[HW]** |
 | Fn+Backspace | Back / leave the submenu (either Backspace cell; same command as Fn+Esc) | **[HW]** (K1) |
 | Fn+RShift+Enter | Back | Keymap comment: "to be checked on hardware" **[built]** |

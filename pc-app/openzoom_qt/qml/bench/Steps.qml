@@ -13,7 +13,7 @@ Column {
     onStageChanged: whose()
     Component.onCompleted: whose()
     FileDialog { id: dlg; nameFilters: ["Screen backup (*.bin)", "All files (*)"]; currentFolder: updater.scBackupUrl; onAccepted: updater.scRestoreSetPath(selectedFile.toString()) }
-    Notice { visible: f.mine && updater.scText !== ""; icon_: f.stage === "failed" ? "warn" : f.stage === "done" ? "check" : "right"; c: f.stage === "failed" ? Ui.bad : f.stage === "done" ? Ui.good : Ui.ink; text: updater.scText }
+    Notice { visible: f.mine && updater.scText !== "" && !updater.scHands; icon_: f.stage === "failed" ? "warn" : f.stage === "done" ? "check" : "right"; c: f.stage === "failed" ? Ui.bad : f.stage === "done" ? Ui.good : Ui.ink; text: updater.scText }
     Row { visible: f.shown && f.stage === "restorepick"; spacing: 8; width: parent.width
         Entry { id: rpath; width: Math.min(420, parent.width - 120); text: updater.scRestorePath; placeholderText: "Backup file (.bin)"; Accessible.name: "Backup file"; onAccepted: updater.scRestoreAsk(text) }
         Btn { text: "Browse..."; onClicked: dlg.open() } }
@@ -26,12 +26,22 @@ Column {
     Notice { visible: f.shown && !updater.scRestoring && ["ready", "writing", "done"].indexOf(f.stage) >= 0; c: Ui.bad
         text: "Original screen firmware backup: " + updater.scBackupFolder + "\n" + (updater.scHasFullBackup ? "Keep a copy of it somewhere safe: without it you cannot go back to the original firmware."
             : "If the screen still has the original firmware, it is saved there before anything is written. Keep that file: without it you cannot go back. A screen that already runs OpenZoom is not backed up again.") }
+    Item { id: sr0; width: 1; height: 0 }
     Column { visible: f.shown && (f.stage === "writing" || f.stage === "done" || (f.stage === "failed" && updater.scStep >= 0)); spacing: 6; width: parent.width
         Repeater { model: updater.scSteps
             Item { id: sr; width: f.width; height: st_.height; readonly property int how: index < updater.scStep || f.stage === "done" ? 2 : index === updater.scStep ? 1 : 0
                 Ic { visible: sr.how > 0; name: sr.how === 2 ? "check" : f.stage === "failed" ? "warn" : "right"; c: sr.how === 1 && f.stage === "failed" ? Ui.bad : Ui.accentText; y: 2 }
                 Tx { id: st_; x: 24; width: parent.width - 24; wrapMode: Text.WordWrap; color: sr.how ? Ui.ink : Ui.dim; font.weight: sr.how === 1 ? Font.DemiBold : Font.Normal; text: modelData } } }
-        Item { width: parent.width; height: 26; visible: f.stage === "writing"
+        // the one moment the owner has to do something: large, where the bar is otherwise, and it comes into view by itself
+        Rectangle { id: hands; objectName: "topOff"; visible: updater.scHands && f.stage === "writing"; width: parent.width; height: ht.height + 32; radius: Ui.r; color: Ui.a(Ui.warn, 0.14); border.width: 2; border.color: Ui.warn
+            Accessible.role: Accessible.AlertMessage; Accessible.name: ht.children[0].text + ". " + ht.children[1].text
+            function look() { if (!visible) return; for (var q = parent; q; q = q.parent) if (q.show && q.view) { q.show(sr0); break } if (Window.window) Window.window.alert(0) }
+            onVisibleChanged: Qt.callLater(look)
+            Column { id: ht; x: 18; y: 15; width: parent.width - 150; spacing: 5
+                Tx { width: parent.width; text: "Now take the top half of the keyboard off"; font.pixelSize: Ui.head; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+                Tx { width: parent.width; text: "Wait two seconds, then put it back on. The screen goes dark, that is right. Leave the USB cable in."; wrapMode: Text.WordWrap; lineHeight: 1.1 } }
+            Tx { anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; text: updater.scLeft + " s"; font.pixelSize: Ui.title; font.weight: Font.DemiBold; color: Ui.warn } }
+        Item { width: parent.width; height: 26; visible: f.stage === "writing" && !updater.scHands
             Rectangle { id: tr; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 130; height: 6; radius: 3; color: Ui.groove
                 Accessible.role: Accessible.ProgressBar; Accessible.name: "Progress, " + pc.text
                 Rectangle { width: parent.width * (updater.scStep > 0 ? updater.scFrac : 0); height: parent.height; radius: 3; color: Ui.accentText } }

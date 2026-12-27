@@ -18,6 +18,8 @@ screen module over Bluetooth.
 |---|---|---|
 | Page menu | Fn + knob opens a list of every page, a press opens one; as a list or a knob, five kinds of icons | Tested on hardware |
 | Looks of the built-in pages | Glass, Calm or Classic, chosen in the app | Tested on hardware |
+| Themes with [live 3D objects](screen-scenes.md) | Up to eight, drawn by the screen itself in front of a film or a picture | Speed tested on hardware on the cable; the look on the display and battery not yet |
+| [Restart after a crash](screen-restart.md) | The screen starts again by itself; after three crashes in a row it shows the built-in clock | Built, tested in a simulator |
 | Themes with [films](screen-films.md) | A film of about half a minute at up to 60 pictures a second behind the clock; themes up to 9.25 MB | Tested on hardware on the cable |
 | Upload your own GIF or image | PC app or command-line tool, sent over Bluetooth. Fill, Fit or Stretch, preview before upload, GIF speed 1 to 40 | GIF upload tested on hardware; the PC app's upload page not yet recorded |
 | Weather | Look up a city on Screen pages > Weather (no API key); the app finds your weather and sends it with one click. Auto-refresh (default every 30 minutes, set in the same row) while the app is open | Tested on hardware |

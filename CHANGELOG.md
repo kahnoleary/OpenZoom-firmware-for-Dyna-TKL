@@ -14,7 +14,7 @@ Nothing yet.
 
 ## v1.1.0 (Release 1.1)
 
-A new app window built around your keyboard, a new look and menu on the screen, films as themes, and much faster uploads.
+A new app window built around your keyboard, a new look and menu on the screen, films and live 3D as themes, and much faster uploads.
 
 **Coming from the vendor's firmware?** Follow [From the original firmware to OpenZoom](https://github.com/kikitheman/OpenZoom-firmware-for-Dyna-TKL/blob/main/docs/install-from-stock.md).
 **Coming from 1.0?** Update the app first, then the keyboard, then the screen. Your keymap, macros and settings stay. This one time the screen is dark for about four minutes and the app asks you to take the top half of the keyboard off and put it back on. After that, updates show their progress on the screen.
@@ -22,14 +22,19 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 ### PC app
 - **A new window:** your keyboard, drawn as it is, stays in the middle. Click its keys, see its lights, and set everything below it. Light or dark, Flat or Glass. The old window is gone.
 - **One Save and one Undo** for everything, a list of changed keys with *Put back*, and earlier keymaps you can go back to.
+- **All rare pages in one menu**, Preferences: connection, battery, switch health, updates, backup and recovery, and below them the app's own.
+- **The screen update asks for the top half of the keyboard in a large box with a countdown** when it has to come off. It was a small line that was easy to miss.
+- **The three lights above the arrow keys move on the keyboard as they do in the app** while it connects and saves (needs the keyboard firmware 1.1) **[HW]**.
 - **A complete settings backup** in one file; the app also makes one by itself before every keyboard update.
 
 ### Screen
-- **Page menu:** Fn + knob opens a list of all pages; press the knob to open one. Two layouts, five kinds of icons.
+- **Page menu:** Fn + knob opens a list of all pages; press the knob to open one. Two layouts, five kinds of icons. Hold Fn+PgUp or Fn+PgDn to scroll through it; after the last page comes the first again (needs the new keyboard firmware for holding) **[HW]**.
 - **New looks for the built-in pages:** Glass, Calm or Classic.
 - **Films as theme backgrounds**, about half a minute at up to 60 pictures a second, and themes up to 9.25 MB (it was 2).
 - **Live parts in themes:** figures, signs and lights that come and go by themselves over a film, with the time, a notification, Caps Lock or the weather.
-- **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm.
+- **Live 3D objects in themes:** the screen itself draws up to eight of them in front of a film or a picture. They turn, swing, work as clock hands, and react to the same things.
+- **It helps itself:** after a crash the screen starts again; after three in a row it shows the built-in clock instead of the theme.
+- **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm. In the app it is the first entry of the theme list, *Milled (built in)*, with the choice of metal. **[built]**
 - **Smoother:** 60 pictures a second on the cable, 47 on battery; heavy themes draw about twice as fast.
 - **Uploads are much faster**, and an update of the screen sends only what is new.
 
@@ -57,7 +62,7 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Fixed:** some data is damaged on the USB cable far more often than other data, and after three tries Windows sent nothing more until the keyboard was plugged in again. Scrambling the data avoids that (760,000 of the worst reports and a 7.7 MB theme without a stop **[HW]**), and if it happens all the same the app restarts the keyboard by itself, waits until it has gone and come back, and goes on (**[built]**).
 - **Screen updates send only what is new;** what the screen has already is copied there. Everything is still checked before it is installed. 21 s for a small change (was 69). **[HW]**
 - **Fixed:** two messages about the Bluetooth link ("BLE ON", "BLE LINK OK") stopped the theme for a moment. They are gone; the app shows the state of the link. **[HW]** (a film kept moving while the PC connected)
-- **Updating from 1.0:** the app keeps a copy of the part of the screen that holds its radio data before it writes the bigger firmware. Tested against a model of the screen module, not on a keyboard from 1.0.
+- **Updating from 1.0:** the app keeps a copy of the part of the screen that holds its radio data before it writes the bigger firmware. The whole update from 1.0 was done on the keyboard: every key and macro was still there. **[HW]**
 - **Fixed:** at the start the app sometimes said "The keyboard did not answer" and connected a few seconds later: it took an answer to the live screen data for the one it was waiting for. **[HW]** (6 of 6 starts connect at once; before, 5 of 8 failed first)
 - **Switch health is calmer:** a key needs at least 3 doubles and 1 in 500 presses to be watched, 5 and 1 in 100 to be called worn. The filter of a key goes away again after 1,000 clean presses. **[built]**
 - **Fixed:** a click of the knob on the screen could be lost while the keyboard was sending much to it, as during an upload. Up to 8 clicks now wait for up to half a second. Needs the new keyboard firmware. **[built]**
@@ -72,6 +77,8 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Themes up to 9.25 MB** instead of 2 MB. The storage of the screen is divided anew: a theme or GIF already on the screen stays until you send a new one. The maker's own pictures are no longer shown. The new storage runs on the owner's keyboard; themes of 3.7 and 6.7 MB were sent. **[HW]**
 - **Films as theme backgrounds:** a theme can play a film of about half a minute, up to 60 pictures a second, with the clock, the text, snow and stars live on top. `tools/film/make_film.py` makes one from pictures; see [docs/screen-films.md](docs/screen-films.md). **[HW]** on the cable; not tried on battery.
 - **Live parts over a film:** up to 96 pictures in a theme that fall, fade, flicker or light up when the time, the notifications, Caps Lock, the connection, the battery or the weather changes. **[HW]** for three themes: 6.3 to 6.6 ms a picture, none of 624 late. The parts for the weather and the battery are only tested on the PC; see [docs/screen-parts.md](docs/screen-parts.md).
+- **Live 3D objects:** up to eight in a theme, with 208 faces together, over a film or a still picture. The preview in the app draws them too. **[HW]** for the speed on the cable only: 4.3 to 6.8 ms a picture over a still picture, 5.5 to 10.7 ms over the moving films of six example themes; one picture may take 16.6 ms. A single late picture when a film starts over (20 ms) comes from the film packer and is fixed there (*Night Drive*: 0 of 720 late, before 6 of 402). Four large objects over a heavy film, or a film that changes the whole display all the time, are too much. How it looks on the display and how it runs on battery has not been checked. `tools/scenes/make_live3d.py` and `make_film3d.py` make examples; see [docs/screen-scenes.md](docs/screen-scenes.md).
+- **The screen starts again after a crash.** Before, it stayed frozen until its power was cut. It remembers where and why it crashed, for command `0x78`. An endless loop is not covered. **[built]**; crashed on purpose in a simulator, see [docs/screen-restart.md](docs/screen-restart.md).
 - **The clock Milled:** the first page while no theme is stored and the look is Glass (silver) or Calm (gunmetal); Classic keeps the plain clock. The ring round the number of notifications lights up when one arrives. **[built]**
 - **Heavy themes draw about twice as fast** (Black Hole 33 to 15 ms a step, Cataclysm 68 to 30), with the same picture. **[HW]**
 - **The screen refreshes 60 times a second on the cable** (47 on battery, as before). **[HW]** on the cable; the change to 47 on battery is not tried yet.

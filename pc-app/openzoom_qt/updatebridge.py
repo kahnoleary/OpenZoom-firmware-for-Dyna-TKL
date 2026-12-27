@@ -5,6 +5,7 @@ screenflash_dialog.py): nothing is downloaded before a first yes, nothing is fla
 handle is always closed (hid_guard). Each step is a stage that the panel shows; the work runs on its own thread and answers by signal.
 No tkinter here."""
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -269,6 +270,17 @@ class UpdateBridge(QObject):
     @Property(bool, notify=changed)
     def scBackupSaved(self):
         return bool(self._sc["saved"])
+
+    @Property(bool, notify=changed)
+    def scHands(self):
+        """The owner has to take the top half of the keyboard off and put it back on, now."""
+        return self._sc["stage"] == "writing" and self._sc["text"].startswith(F.TOP_OFF)
+
+    @Property(int, notify=changed)
+    def scLeft(self):
+        """Seconds left for that."""
+        m = re.search(r"\((\d+) s left\)", self._sc["text"])
+        return int(m.group(1)) if m else F.ARM_WAIT_S
 
     @Property(str, notify=changed)
     def scElapsed(self):

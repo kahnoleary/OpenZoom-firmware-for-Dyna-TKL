@@ -60,6 +60,7 @@ class FakeVia:
     def themelight_load(self, data, count, step_ms, crc): self._tl_next = (count, crc)
     def themelight_show(self): self._tl = self._tl_next; self.log.append(("tl", self._tl[0]))
     def tool_save(self): self.saved.append("tool")
+    def lamps(self, what): self.__dict__.setdefault("lamp_log", []).append(what)
     def get_keycode(self, l, r, c): return self.km[l][r][c]
     def set_keycode(self, l, r, c, code): self.km[l][r][c] = code; self.log.append(("key", l, r, c, code))
     def reset_keymap(self): self.log.append(("reset",))

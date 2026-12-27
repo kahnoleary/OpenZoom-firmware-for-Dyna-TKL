@@ -2,6 +2,7 @@
 (screentheme, oza), none of its widgets. The preview picture is served to QML by an image provider."""
 import threading
 import time
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Property, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QImage
@@ -29,6 +30,8 @@ EXAMPLE = [("Mail", "Anna", "Lunch at noon tomorrow? The place by the river has 
 BANDS = (107, 178, 234, 204, 158, 188, 140, 168, 122, 92, 132, 102, 71, 87, 51, 33)
 
 
+MILLED = "Milled (built in)"                                # the clock in the screen firmware (mill.h): shown while no theme is stored
+METALS = {n: Path(__file__).parent / "qml/bench/looks" / ("milled-%s.png" % m) for n, m in ((1, "silver"), (2, "gunmetal"))}      # by the look of the pages
 SEND_AGAIN = "System information follows the look now. Send the theme to the screen once more: the old page is part of it."
 
 
@@ -67,7 +70,7 @@ class ThemeBridge(QObject):
         if saved and "x_sys_look" not in saved and T.own_page_to_look(self.o):      # settings from before the looks
             self._xmsg = SEND_AGAIN
         self._preset = "Classic" if not saved else "Custom"
-        if self.o["x_theme"] in private_themes.names():
+        if self.o["x_theme"] == MILLED or self.o["x_theme"] in private_themes.names():
             self._preset = self.o["x_theme"]
         self.state = {"battery": 87, "charging": False, "caps": False, "conn": "USB", "page": "Status page"}
         self.image = None
@@ -159,7 +162,12 @@ class ThemeBridge(QObject):
             except ValueError:
                 return
         mine = self._preset.startswith(private_themes.PREFIX)
+        milled = self._preset == MILLED
         beside = key in ("live_feed", "feed_host") or key.startswith(("bp_", "x_", "toast_", "sp_", "np_", "nt_", "sys_"))   # not the file's own look
+        if milled and not beside:
+            self._say("Milled is part of the screen firmware: only its metal can be chosen.")
+            self.optionsChanged.emit()
+            return
         if mine and not beside and key not in private_themes.SWITCHES:
             if key not in private_themes.LOOK:
                 self._say("This setting cannot be changed in \"%s\", a finished theme file." % self._preset)
@@ -175,7 +183,7 @@ class ThemeBridge(QObject):
             self._say(SEND_AGAIN)
         if key in private_themes.SWITCHES:
             self.o["x_items"] = {**self.o["x_items"], key: value}
-        if self._preset != "Custom" and not mine and key not in ("bp_menu", "bp_icons", "bp_look"):        # these are not part of a theme
+        if self._preset != "Custom" and not mine and not milled and key not in ("bp_menu", "bp_icons", "bp_look"):        # these are not part of a theme
             self._preset, self.o["x_theme"] = "Custom", ""
         self.optionsChanged.emit()
         self._timer.start()
@@ -183,7 +191,17 @@ class ThemeBridge(QObject):
 
     @Property("QStringList", notify=optionsChanged)
     def presetNames(self):
-        return sorted({*designkit.DESIGNS, *T.PRESETS, *private_themes.names()} - {"Custom"}, key=str.casefold) + ["Custom"]
+        return [MILLED] + sorted({*designkit.DESIGNS, *T.PRESETS, *private_themes.names()} - {"Custom"}, key=str.casefold) + ["Custom"]
+
+    @Property(bool, notify=optionsChanged)
+    def milled(self):
+        """The clock in the screen firmware is chosen: there is no theme to change or to export."""
+        return self._preset == MILLED
+
+    @Property(int, notify=optionsChanged)
+    def metal(self):
+        """Milled in 0 silver, 1 gunmetal: it follows the look of the pages."""
+        return int(self.o["bp_look"] == 2)
 
     @Property(bool, notify=optionsChanged)
     def hasThemeChanges(self):
@@ -202,7 +220,7 @@ class ThemeBridge(QObject):
 
     @Slot(str)
     def applyPreset(self, name):
-        if name.startswith(private_themes.PREFIX):     # a finished theme file of the user's own: shown and sent as it is
+        if name == MILLED or name.startswith(private_themes.PREFIX):     # a finished theme file of the user's own: shown and sent as it is
             self._preset = self.o["x_theme"] = name
             self.optionsChanged.emit()
             self._timer.start()
@@ -367,6 +385,9 @@ class ThemeBridge(QObject):
         self.refresh()
         if not path or self._img is None:
             return ""
+        if self.milled:
+            self._say("Milled is part of the screen firmware: there is no file to share.")
+            return ""
         if not path.lower().endswith(".ozt"):
             path += ".ozt"
         try:
@@ -495,11 +516,12 @@ class ThemeBridge(QObject):
                 self.state["page"] = names[0]
             self._layout_refresh(names)
             it = self._lay_now(self.lay_sel) if self.lay_sel else None
-            self._shot = (img, names.index(self.state["page"]), mask, layout_card.box_of(it) if it is not None and not it["hide"] else None,
-                          self._own_page(self.state["page"]))
+            page = names.index(self.state["page"])
+            more = {"milled": 2 if self.o["bp_look"] == 2 else 1} if self.milled and not page else self._own_page(self.state["page"])
+            self._shot = (img, page, mask, layout_card.box_of(it) if it is not None and not it["hide"] else None, more)
             self.image = self._draw(self._shot, self._state(), self._ms)
             self._img = img
-            self._size = "Theme size %d KB of %d KB" % (max(1, len(img) // 1024), T.MAX_IMAGE // 1024)
+            self._size = "Built into the screen: nothing to upload" if self.milled else "Theme size %d KB of %d KB" % (max(1, len(img) // 1024), T.MAX_IMAGE // 1024)
         except T.ThemeError as e:
             self._img = None
             self._size = str(e)
@@ -530,6 +552,8 @@ class ThemeBridge(QObject):
     def _draw(cls, shot, state, ms):
         """One picture of the screen, 640 x 344; any thread."""
         img, page, mask, box, more = shot
+        if "milled" in more:
+            return QImage(str(METALS[more["milled"]])).scaled(640, 344).convertToFormat(QImage.Format.Format_RGBA8888)
         with cls._draw_lock:
             px = T.render(img, T.State(ms=ms, sod=(13 * 3600 + 7 * 60 + 9 + ms // 1000) % 86400, **state), page, mask, **more)
         pic = T.to_image(px).convert("RGBA").resize((640, 344))
@@ -617,6 +641,11 @@ class ThemeBridge(QObject):
         img = self._img
         if not img:
             return
+        if self.milled:
+            if not self.o["bp_look"]:                 # with the look Classic the screen draws the plain clock of before
+                self.set("bp_look", 1)
+            self.resetDefault("The screen shows Milled now.")
+            return
         from openzoom_app import ble_feed
         if ble_feed.fallback():
             self._send_radio(img)
@@ -663,7 +692,9 @@ class ThemeBridge(QObject):
             return None
 
     @Slot()
-    def resetDefault(self):
+    def resetDefault(self, said="The screen shows its built-in look again."):
+        look = extras_card.pages(self.o)
+
         def job(link):
             if oza.theme_area(link) is None:
                 raise oza.OzaError("The screen firmware does not support themes (it needs v5).")
@@ -671,8 +702,9 @@ class ThemeBridge(QObject):
             def delete():
                 if not oza.delete_theme(link):
                     raise oza.OzaError("The screen did not delete the theme.")
+                link.send(look)                       # silver or gunmetal
             return self._with_lights(T.theme_from_options(T.options()).build(), getattr(link, "t", None), delete)
-        self._run(job, "The screen shows its built-in look again.")
+        self._run(job, said)
 
 
     # ---- pages on the screen, live feed, banners, timers, brightness (the classic Theme tab's extra cards, same code underneath)
@@ -922,7 +954,7 @@ class ThemeBridge(QObject):
 
     def _layout_refresh(self, names):
         try:
-            page = self._lay_page()
+            page = None if self.milled else self._lay_page()
             items = [it for it in T.layout_items(self._theme(dict(self.o, layout={}))) if it["page"] == page] if page is not None else []
         except T.ThemeError:
             items = []

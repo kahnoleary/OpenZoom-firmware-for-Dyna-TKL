@@ -122,7 +122,7 @@ one owner's keyboard (one unit), basic use. Test IDs (W1, B1, ...) are used in t
 
 | # | Test | Result |
 |---|---|---|
-| GM1 | Fn+G: green flash, Windows key does nothing, screen shows the lock icon; Fn+G again: red flash, all back | [built] |
+| GM1 | Fn+G: green flash, Windows key does nothing, screen shows the lock icon; Fn+G again: red flash, all back | Fn+G and the blocked Windows key: [HW] 2026-12-27 |
 | GM2 | App running, a game comes to the front: game mode on by itself; back on the desktop: off | [built] |
 | GM3 | 2.4 GHz, game mode on, 5 minutes without a key: the first key arrives at once | [built] |
 | GM4 | SOCD "On in this game" and "Off in this game" override the saved setting only while that game is in front | [built] |
@@ -133,7 +133,8 @@ one owner's keyboard (one unit), basic use. Test IDs (W1, B1, ...) are used in t
 | ST5 | Less steering at high speed in a game that shares its speed | [built] |
 | ST6 | Controller switched off: Windows no longer lists it; also after PC sleep and after a replug | [HW] 2026-12-25: gone after switching off; sleep and replug not tried |
 | BL1 | After a day on battery the Battery page shows records; the time left is plausible after a few days | [HW] owner 2026-12-25: works |
-| UP1 | Update from v1.0.0: own keymap and macros are still there, Fn+G and Fn+J work | [built] |
+| UP1 | Update from v1.0.0 (keyboard, then screen, with the app): own keymap and macros are still there, the new Fn keys are added | [HW] 2026-12-27: every key and macro compared before and after; the screen runs the 1.1 file and kept its radio data |
+| LA1 | The three lights above the arrow keys while the app connects (one light to and fro) and saves (from the middle outwards), then a flash and the own colours again; also with the lights switched off | [HW] 2026-12-27; with the lights switched off: [built] |
 
 The logic of all three runs on the PC in `tests/game`, `tests/steer` and `tests/batlog`.
 

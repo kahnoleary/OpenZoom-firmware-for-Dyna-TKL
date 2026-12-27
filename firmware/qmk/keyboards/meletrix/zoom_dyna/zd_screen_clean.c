@@ -462,6 +462,10 @@ static bool send_nav(uint8_t direction) {
     return zd_screen_send(SCR_CMD_NAV, p, 2);
 }
 
+bool zd_screen_nav_ready(void) { // no click is waiting
+    return !nav_wait.n;
+}
+
 void zd_screen_nav(uint8_t direction) {
     if (scr.phase != PH_RUN || direction < 1 || direction > 5) {
         return;
