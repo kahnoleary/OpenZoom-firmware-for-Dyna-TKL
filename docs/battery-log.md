@@ -1,6 +1,6 @@
 # Battery log
 
-The keyboard writes down its battery level, and the app's page **Battery** shows it. Status: built, not tested on hardware.
+The keyboard writes down its battery level, and the app's page **Battery** shows it. Status: tested on hardware (2026-12-25).
 
 - **Graph:** the level over 7 to 90 days, with the times on the cable shaded.
 - **Time left:** the present level divided by your average use on battery in the last 14 days. It needs at least 3 % and 3 hours of use on battery before it says anything.

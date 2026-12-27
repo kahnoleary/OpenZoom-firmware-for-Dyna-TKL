@@ -214,7 +214,7 @@ class Board(QAbstractListModel):
 
     @Property("QVariantList", notify=shapeChanged)
     def rescue(self):
-        """Both Shift keys and B by their place, whatever they were changed to: held at power-up they start flash mode."""
+        """Both Shift keys and B by their place, whatever they were changed to: together they start flash mode while the firmware runs (at power-up only Esc counts)."""
         return [k["i"] for k in self._keys if k["kind"] == "key" and keynames.printed(k["cells"][0]) in ("B", "Shift")]
 
     @Slot(int, result=int)

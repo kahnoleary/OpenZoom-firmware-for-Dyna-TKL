@@ -39,8 +39,8 @@ Plugging in the cable switches to USB; unplugging switches to the last wireless 
 | Keys | Action | Notes |
 |---|---|---|
 | Fn+Del | Screen on / off | Saved. Fn+RShift+Del does the same (layer 2 does not define Del). **[HW]** |
-| Fn + knob turn | Menu up (counter-clockwise) / down (clockwise); no volume change. Rebindable (the knob on layer 1). Was Ctrl + knob from 2026-12-08 to 2026-12-24 | **[built]**, on the owner's keyboard since 2026-12-24 |
-| Fn + knob press | Select, when you let go | **[built]** |
+| Fn + knob turn | Menu up (counter-clockwise) / down (clockwise); no volume change. Rebindable (the knob on layer 1). Was Ctrl + knob from 2026-12-08 to 2026-12-24 | **[HW]** basic |
+| Fn + knob press | Select, when you let go | **[HW]** basic |
 | Fn + knob, held 0.3 s | Back; held on to 1.2 s: the home page | **[built]** |
 | Fn+Backspace or Fn+Esc, held for half a second | Straight to the home page. Needs the new screen firmware; an older one only goes back | **[built]** |
 | Fn+Enter | Select | **[HW]** |
@@ -85,7 +85,7 @@ The bottom light settings are saved after about 2 s without typing.
 |---|---|---|
 | Fn+Caps | Sleep now | Battery only; any other key cancels or wakes. **[HW]** before a later fix; the fix is **[built]** |
 
-Removed 2026-12-07: the Space+Z / Space+X sleep-time choice while plugging in the cable. Removed at the owner's request after a hardware test (a key held during plug-in is repeated by the computer; that repeat also happens without this function). Deep sleep after 10 minutes is the only setting now.
+Removed 2026-12-07: the Space+Z / Space+X sleep-time choice while plugging in the cable. Removed at the owner's request after a hardware test (a key held during plug-in is repeated by the computer; that repeat also happens without this function). The times are set in the PC app now: Lights > Brightness and sleep, and Preferences > Battery (deep sleep, 15 minutes by default).
 
 ## System and special keys
 
@@ -93,9 +93,9 @@ Removed 2026-12-07: the Space+Z / Space+X sleep-time choice while plugging in th
 |---|---|---|
 | Fn+N | NKRO on / off | On by default and after a factory reset. The N key flashes green (now on) or red (now off) for 0.5 s. Saved by QMK. Same as LShift+RShift+N. **[HW]** (K2); whether more than 6 keys arrive over Bluetooth or 2.4 GHz is untested |
 | Fn+Win | Windows key lock on / off | QMK `GU_TOGG`, saved. **[HW]** (K3) |
-| Fn+G | Game mode on / off | The G key flashes green (on) or red (off) for 0.5 s. Overrides what the PC app chose until another program comes to the front. See [game-mode.md](game-mode.md). **[built]** |
+| Fn+G | Game mode on / off | The G key flashes green (on) or red (off) for 0.5 s. Overrides what the PC app chose until another program comes to the front. See [game-mode.md](game-mode.md). **[HW]** basic |
 | Fn+B | Lock the keyboard | Red lights; hold both Shift keys for 1 s to unlock. See [cat-mode.md](cat-mode.md). **[built]** |
-| Fn+M | Save what you just typed as macro 15 | Off until switched on in the app (Macros page). M flashes green (saved) or red (off, nothing to save, no room, or your own macro is there). See [macros.md](macros.md). **[built]** |
+| Fn+M | Save what you just typed as macro 15 | Off until switched on in the app (Macros page). M flashes green (saved) or red (off, nothing to save, no room, or your own macro is there). See [macros.md](macros.md). **[HW]** basic |
 | Fn+, | Play macro 15 | **[built]** |
 | Fn+J | Smooth steering on / off | Cable only; does something once the Xbox controller is switched on in the PC app. Same flash on the J key. See [smooth-steering.md](smooth-steering.md). **[built]** |
 | Fn+Q held 5 s | Windows layout | Alt and GUI not swapped. Saved. Released earlier: a plain `q` is typed on release. **[built]** |
@@ -125,8 +125,7 @@ Fn+RShift+R used to enter DFU in early builds; it now restarts the keyboard.
 | State | Turn | Press |
 |---|---|---|
 | Normal (layer 0) | Volume down / up | Play / pause |
-| Fn held (layer 1) | Volume down / up | Select |
-| Ctrl held | Screen menu up / down (no volume change) | |
+| Fn held (layer 1) | Page menu of the screen up / down (no volume change) | Select; held: back, held on: home page |
 
 ## Rebinding keys
 

@@ -5,12 +5,12 @@ Pad {
     id: p
     small: true
     titled: "Recovery"
-    lead: "When the keyboard or its screen does not work any more. Your settings stay."
+    lead: "When the keyboard or its screen does not work any more."
     tint: { var t = {}; board.rescue.forEach(function (i) { if (i >= 0) t[i] = {c: Ui.accent, ink: Ui.accentInk} }); return t }
-    aside: Component { Note { text: "Marked: the keys to hold while you plug in the cable, both Shift keys and B." } }
+    aside: Component { Note { text: "Marked: both Shift keys and B, the keys for flash mode." } }
     Two { share: 0.54
         a: [Group { title: "The keyboard does not answer"; note: "In this order."
-                Repeater { model: [["Unplug the cable, wait five seconds, plug it in again", "Try another port or cable too: some cables only charge."], ["Hold both Shift keys and B while you plug in the cable", "The keyboard starts in flash mode: no lights, no typing. That is right."], ["Go to Updates and write the firmware again", "It works in flash mode too."]]
+                Repeater { model: [["Unplug the cable, wait five seconds, plug it in again", "Try another port or cable too: some cables only charge."], ["With the cable in, hold both Shift keys and press B", "The keyboard goes to flash mode: no lights, no typing. That is right. Your settings stay."], ["Nothing happens? Hold Esc while you plug in the cable", "This deletes the settings on the keyboard; Backup and history can bring them back. The last way is the small button under the circuit board: hold it while you plug in."], ["Go to Updates and write the firmware again", "It works in flash mode too."]]
                     Item { width: parent.width; height: wd.height + 16
                         Rectangle { width: parent.width; height: 1; color: Ui.hair }
                         Tx { y: 8; text: index + 1; font.weight: Font.DemiBold; color: Ui.accentText }

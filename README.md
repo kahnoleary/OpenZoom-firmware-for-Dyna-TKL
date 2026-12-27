@@ -55,7 +55,7 @@ To build it yourself:
    sensor helper): [pc-app/README.md](pc-app/README.md).
 
 ## Documentation
-[Install from stock](docs/install-from-stock.md) · [User guide](docs/user-guide.md) · [Make themes](docs/make-complex-themes.md) · [Key manual (PDF)](docs/OpenZoom_TKL_Dyna_Key_Manual.pdf) · [Features](docs/features.md) · [Key bindings](docs/keybindings.md) ·
+[Install from stock](docs/install-from-stock.md) · **[Feature guide](docs/feature-guide.md)** ([PDF](docs/OpenZoom_Feature_Guide.pdf)) · [User guide](docs/user-guide.md) · [Make themes](docs/make-complex-themes.md) · [Key manual (PDF)](docs/OpenZoom_TKL_Dyna_Key_Manual.pdf) · [Features](docs/features.md) · [Key bindings](docs/keybindings.md) ·
 [Architecture](docs/architecture.md) · [Hardware](docs/hardware.md) · [Compatibility](docs/hardware-compatibility.md) ·
 [Screen](docs/lcd.md) · [Wireless](docs/wireless.md) · [Protocols](docs/protocol-specs.md) · [Flashing](docs/flashing.md) ·
 [Development](docs/development.md) · [Battery](docs/battery-optimizations.md) · [Bluetooth battery](docs/bluetooth-battery.md) ·

@@ -28,7 +28,7 @@ The keyboard then shows up as USB `2E3C:DF11` (Artery ROM DFU; WinUSB, no driver
 | Way in | Status |
 |---|---|
 | Left Shift + Right Shift + B (QMK Command; both Shifts must be physically held) | tested on hardware |
-| Hold Esc while plugging in the cable | built; with a battery, unplugging may not restart the board |
+| Hold Esc while plugging in the cable | built, not tested; **deletes the settings on the keyboard**. With a battery, unplugging may not restart the board |
 | DFU button under the PCB: hold it, plug in USB | built (owner confirmed the button exists) |
 | Original firmware | Left Shift + Right Shift + B (tested) |
 
@@ -79,7 +79,8 @@ vendor's instructions. This repository does not link or redistribute them.
 ## Keyboard seems dead
 1. Unplug the cable, wait, plug in again. Do it twice.
 2. On battery: Fn + RShift + Esc restarts it (`QK_REBOOT`). Or plug in USB.
-3. Hold Esc while plugging in, or use the DFU button, then flash a known good image.
+3. With the cable in, hold both Shift keys and press B (only while the firmware still runs; at plug-in this does nothing). Otherwise hold Esc while
+   plugging in (deletes the settings), or use the DFU button. Then flash a known good image.
 4. After a flash both Shifts can look held on the host; press them once.
 5. Read the reset log: `python tools/winhid.py trace` ([development.md](development.md)).
 

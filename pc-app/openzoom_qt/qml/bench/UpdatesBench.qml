@@ -26,7 +26,7 @@ Pad {
             Ready { text: "USB cable"; sub: reach.link === "usb" ? "" : "The update goes through the cable"; how: reach.link === "usb" ? 1 : 2; says: reach.link === "usb" ? "Connected" : "Missing" }
             Ready { text: "The right file for this board"; sub: p.stage === "ready" ? updater.kbFile + "\nSHA-256: " + updater.kbDigest : ""; how: p.stage === "ready" ? 1 : 0; says: p.stage === "ready" ? "Checked" : "After the download" }
             Ready { text: "A backup of your settings"; says: "By itself, right before the update" }
-            Line { text: "If the keyboard does not come back"; sub: "Nothing is lost: hold both Shift keys and B while you plug in the cable, then update again."; Btn { kind: "text"; text: "Recovery"; icon2: "right"; onClicked: nav.go("recovery") } } } }
+            Line { text: "If the keyboard does not come back"; sub: "With the cable in, hold both Shift keys and press B, then update again. More ways are under Recovery."; Btn { kind: "text"; text: "Recovery"; icon2: "right"; onClicked: nav.go("recovery") } } } }
     Leaf { here: p.at === 1
         Column { width: parent ? parent.width : 600
             Group { title: "Screen firmware"; note: "Goes through the keyboard, by cable. Update the keyboard first if this page says so. At your own risk, see the disclaimer."

@@ -21,7 +21,7 @@ screen module over Bluetooth.
 | Themes with [live 3D objects](screen-scenes.md) | Up to eight, drawn by the screen itself in front of a film or a picture | Speed tested on hardware on the cable; the look on the display and battery not yet |
 | [Restart after a crash](screen-restart.md) | The screen starts again by itself; after three crashes in a row it shows the built-in clock | Built, tested in a simulator |
 | Themes with [films](screen-films.md) | A film of about half a minute at up to 60 pictures a second behind the clock; themes up to 9.25 MB | Tested on hardware on the cable |
-| Upload your own GIF or image | PC app or command-line tool, sent over Bluetooth. Fill, Fit or Stretch, preview before upload, GIF speed 1 to 40 | GIF upload tested on hardware; the PC app's upload page not yet recorded |
+| Upload your own GIF or image | PC app, over the USB cable. Fill, Fit or Stretch, preview before upload | GIF upload tested on hardware; the PC app's upload page not yet recorded |
 | Weather | Look up a city on Screen pages > Weather (no API key); the app finds your weather and sends it with one click. Auto-refresh (default every 30 minutes, set in the same row) while the app is open | Tested on hardware |
 | Time and date sync | The PC sends its time when the keyboard connects, and the keyboard re-sends it about every minute while the screen is on | Built, not yet hardware-tested |
 | Kept across a replug | Weather is saved in keyboard memory. The keyboard holds the time and date and sends both to the screen again when it is on | Built, not yet hardware-tested |
@@ -36,7 +36,7 @@ screen module over Bluetooth.
 | Fn+PgUp / Fn+PgDn | Menu down / up | Tested on hardware (basic) |
 | Fn+Enter | Select | Tested on hardware |
 | Fn+Esc | Back | Tested on hardware |
-| Fn + knob: turn, press, hold, hold on | Menu up / down, select, back, home page | Built (Ctrl + knob did this from 2026-12-08 to 2026-12-24) |
+| Fn + knob: turn, press, hold, hold on | Menu up / down, select, back, home page | Turning and pressing tested on hardware; holding built |
 | Fn+Backspace | Back / exit submenu (same as Fn+Esc; added after the owner got stuck in the System info submenu) | Tested on hardware (owner 2026-12-07) |
 | Fn+RShift+Del | Nothing (the original keyboard's per-key display; permanently not implemented by owner decision) | - |
 
@@ -59,8 +59,8 @@ Bluetooth battery reporting to the computer, are not yet tested.
 ## Typing and latency
 
 - **Faster scan:** about 8,000 scans per second on the cable, up from about 1,700 (counted by the trace tool). Tested on hardware (basic).
-- **Eager debounce** is the default, with a 5 ms lock-out after each key change. The Tool page can switch back to deferred or none. Tested on hardware (basic).
-- **8 kHz USB polling** is the default for keyboard endpoints. Your computer or hub must support it; the Tool page can set 1 kHz. Tested on hardware (basic).
+- **Eager debounce** is the default, with a 5 ms lock-out after each key change. Games > Speed can switch back to deferred or none. Tested on hardware (basic).
+- **8 kHz USB polling** is the default for keyboard endpoints. Your computer or hub must support it; Games > Speed can set 1, 2 or 4 kHz. Tested on hardware (basic).
 - The owner finds cable typing snappier than the original firmware. No latency figure has been measured with a test page yet.
 - **N-key rollover** works (6+ keys at once). Tested on hardware.
 
@@ -133,7 +133,7 @@ Set in the PC app, stored in the keyboard, working over USB, Bluetooth and 2.4 G
 | Feature | Status |
 |---|---|
 | Lights off after 1 minute idle on battery; any key, knob or cable wakes them | Tested on hardware (1-minute timers) |
-| Screen, radio and processor deep sleep after 10 minutes idle on battery | Deep sleep tested with 1-minute timers; the 10-minute release timer is built, not yet hardware-tested |
+| Screen, radio and processor deep sleep after 15 minutes idle on battery (1 to 240, set in the app) | Deep sleep tested with 1-minute timers; the release time is built, not yet hardware-tested |
 | Sleep now: Fn+Caps (battery only): lights and screen off at once, processor sleeps after about 5 s | Tested on hardware before a later fix; the fix is built, not yet re-tested |
 | Bottom light (underglow) own controls Fn+Shift+light keys, 4 modes | Built only, not tested on hardware |
 | NKRO on by default, Fn+N toggle with LED feedback | Tested on hardware (owner 2026-12-07) |

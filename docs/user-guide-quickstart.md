@@ -2,7 +2,7 @@
 
 Short guide to using the keyboard with OpenZoom (Meletrix Zoom TKL Dyna). OpenZoom is experimental and unofficial. Things marked
 **[not tested on hardware]** are in the firmware but have not been tried on a real keyboard yet. Full details: [user-guide.md](user-guide.md),
-all keys: [keybindings.md](keybindings.md), printable key sheet: [OpenZoom_TKL_Dyna_Key_Manual.pdf](OpenZoom_TKL_Dyna_Key_Manual.pdf).
+every setting: [feature guide](feature-guide.md), all keys: [keybindings.md](keybindings.md), printable key sheet: [OpenZoom_TKL_Dyna_Key_Manual.pdf](OpenZoom_TKL_Dyna_Key_Manual.pdf).
 
 "Fn" is the key left of Right Ctrl. Hold it while you press the second key.
 
@@ -44,7 +44,7 @@ Turn = volume, press = play / pause. Hold **Fn** and the knob works the screen i
 | Fn+Shift + the same keys | The 8 lights under the keyboard instead **[not tested on hardware]** |
 | Fn+Insert (hold) | Shows the battery on the number row: keys 1 to 0 = 10% to 100%. Red at 20% or less, blue while charging. |
 
-More effects and per-key colours are in the PC app (Key lights page): [lighting.md](lighting.md).
+More effects and per-key colours are in the PC app (Lights): [lighting.md](lighting.md).
 
 ## Screen
 

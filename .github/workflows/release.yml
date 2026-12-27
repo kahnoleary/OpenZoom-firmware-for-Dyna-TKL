@@ -183,6 +183,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ needs.app.outputs.signed }}
         run: |
+          cp docs/OpenZoom_TKL_Dyna_Key_Manual.pdf docs/OpenZoom_Feature_Guide.pdf files/
           ls -l files
           python3 - <<'PY'
           import glob, hashlib, os, re
@@ -190,6 +191,8 @@ jobs:
           text = open("CHANGELOG.md", encoding="utf-8").read()
           m = re.search(r"^## " + re.escape(tag) + r"\b.*?\n(.*?)(?=^## )", text, re.S | re.M)
           changelog = m.group(1).strip() if m else "See CHANGELOG.md."
+          # links to files of the repository do not work on the release page
+          changelog = changelog.replace("](docs/", "](https://github.com/%s/blob/%s/docs/" % (os.environ["GITHUB_REPOSITORY"], tag))
           lines = []
           for f in sorted(glob.glob("files/*")):
               if f.endswith(".sha256"):

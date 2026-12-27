@@ -1,10 +1,10 @@
 # Smooth steering
 
-For racing games, with normal switches. The keyboard shows up as an Xbox controller too, and your driving keys work that controller: holding A or D turns the wheel gradually instead of jumping to full lock. **Cable only.** Status: built, not tested on hardware.
+For racing games, with normal switches. The keyboard shows up as an Xbox controller too, and your driving keys work that controller: holding A or D turns the wheel gradually instead of jumping to full lock. **Cable only.** Status: the controller shows up in Windows; not tested in a game.
 
 ## Setting it up
 
-1. PC app, page **Games**: switch on **Show the keyboard as an Xbox controller too**. The keyboard disconnects for a moment.
+1. PC app, page **Games > Steering**: switch on **Be an Xbox controller too**. The keyboard disconnects for a moment.
 2. Press **Try it here** and hold your driving keys: the bars should move.
 3. Switch on **Steering** for your game in the list above. Or press Fn+J in any game (the J key flashes green for on, red for off).
 

@@ -51,7 +51,7 @@ Read this whole step first: halfway through you take the top half of the keyboar
 3. Hold the button **Hold to write** until it starts. Leave the USB cable in.
 4. When a large box with a countdown asks for it, **take the top half of the keyboard off**, so that the screen is disconnected.
 5. **Put the top half back on**, within 2 minutes. (Later updates do not need this: the screen then restarts by itself.)
-6. Wait for **Done**, about 3 minutes. Do not unplug the cable and do not close the app.
+6. Wait for **Done**. With the original screen firmware this takes about an hour, because all of it is saved first; the writing itself about 3 minutes. Do not unplug the cable and do not close the app.
 
 The app first saves the screen's original firmware in `OpenZoom\backups` in your user folder. **Keep that file too.** The app also takes the
 radio data for the screen's Bluetooth from it; the last line after the write says whether it was found. Without it only the Bluetooth link

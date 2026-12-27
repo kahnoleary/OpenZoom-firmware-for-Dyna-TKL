@@ -126,10 +126,10 @@ def build(out):
         ("LCD screen control", [
             ("Fn+Del", "Tap", "Screen on / off (remembered). Fn+RShift+Del does the same.", OK),
             ("Fn + knob turn", "Turn", "Opens the page menu and moves in it: up (counter-clockwise) / down (clockwise), round and round. No volume change. See section 3.", OK),
-            ("Fn + knob press", "Tap / hold", "Tap: select. Held 0.3 s: back. Held on for more than a second: the home page.", OK),
+            ("Fn + knob press", "Tap / hold", "Tap: select. Held 0.3 s: back. Held on for more than a second: the home page.", "Tap tested, holding not yet"),
             ("Fn+Enter", "Tap", "Select, like Fn + knob press. Opens the page menu or the notification reader (section 3).", OK),
             ("Fn+PgUp / Fn+PgDn", "Tap or hold", "Page menu down / up; held: scrolls on, round and round.", OK),
-            ("Fn+Esc", "Tap / hold", "Back. Held for half a second: the home page. Fn+Backspace does the same.", OK),
+            ("Fn+Esc", "Tap / hold", "Back. Held for half a second: the home page. Fn+Backspace does the same.", "Tap tested, holding not yet"),
             ("Fn+RShift+Enter", "Tap", "Back", NT),
             ("Fn+F3 / Fn+F4", "Tap or hold", "Screen backlight dimmer / brighter in steps of 5% (100 down to 5); repeats while held. Only with the OpenZoom screen firmware. Not the computer's display brightness (that is Fn+F1 / F2).", OK),
             ("Fn+F5", "Tap", "Screen stopwatch: first press starts, then pause / resume. Only with the OpenZoom screen firmware.", NT),
@@ -151,7 +151,7 @@ def build(out):
         ]),
         ("Knob", [
             ("Turn", "Turn", "Volume down / up (with Fn held: the page menu of the screen)", OK),
-            ("Press", "Tap", "Play / pause (with Fn held: select on the screen)", OK),
+            ("Press", "Tap", "Play / pause (with Fn held: select on the screen)", NT),
         ]),
         ("Reset and restart", [
             ("Fn+Left Shift+R", "Hold 5 s", "Factory reset: clears every saved setting (keymap, lighting, macros, tables, weather, wireless host, and more). The R key flashes red while held; let go of Left Shift to cancel.", NT),
@@ -166,7 +166,7 @@ def build(out):
                   ("Fn + knob turn, Fn+Enter, Fn+PgUp / Fn+PgDn", "Turn / tap", "Open the menu: a list of every page of the screen, as a list or as a knob (chosen in the PC app).", OK),
                   ("Fn + knob turn / Fn+PgUp / Fn+PgDn", "Turn / tap / hold", "Move: clockwise or Fn+PgUp down, counter-clockwise or Fn+PgDn up. Held keys scroll on. After the last page comes the first.", OK),
                   ("Fn + knob press or Fn+Enter", "Tap", "Open the chosen page.", OK),
-                  ("Fn+Esc, Fn+Backspace or Fn + knob held", "Tap / hold", "Close the menu and go back to the page before. It also closes by itself after 30 s without a key.", OK),
+                  ("Fn+Esc, Fn+Backspace or Fn + knob held", "Tap / hold", "Close the menu and go back to the page before. It also closes by itself after 30 s without a key.", "Tested; holding the knob not yet"),
               ]),
               ("Home page", [
                   ("Fn+Esc or Fn+Backspace", "Hold 0.5 s", "Straight to the home page. Fn + knob held for more than a second does the same.", NT),
@@ -182,7 +182,7 @@ def build(out):
 
     s += [section("4. Flash mode (updating the firmware)"), two_col([
         ("LShift + RShift + B", "Hold both Shift keys and press B: the keyboard enters flash mode (USB device 2E3C:DF11). Tested."),
-        ("Esc while plugging in", "Hold Esc while plugging in the USB cable. Built, not yet tested."),
+        ("Esc while plugging in", "Hold Esc while plugging in the USB cable. Deletes the settings on the keyboard. Built, not yet tested."),
         ("DFU button", "Hold the DFU button under the PCB and plug in the cable. Built, not yet tested."),
         ("OpenZoom PC app", "Preferences > Updates > Keyboard downloads the latest release and does the flashing for you. Tested."),
         ("Screen firmware", "Preferences > Updates > Screen updates the screen module itself (separate from the keyboard). The first time you take the top half of the keyboard off and put it back on when the app asks. Tested."),

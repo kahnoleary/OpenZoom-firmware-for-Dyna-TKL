@@ -1,6 +1,6 @@
 # Game mode
 
-Stops keys from doing something by accident while you play. Status: built, not tested on hardware.
+Stops keys from doing something by accident while you play. Status: Fn+G and the blocked Windows key tested on hardware (2026-12-27); the rest is built, not tested.
 
 ## What it does
 

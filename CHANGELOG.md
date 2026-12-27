@@ -45,6 +45,9 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Cat mode**, two jobs on one key (**not tested in real use**: not tried with fast typing), macros with blanks, and *Save what you just typed*.
 - **Changed:** the screen is worked with Fn + knob. Ctrl + knob is Ctrl + volume again.
 
+### Guides
+- **A guide to every feature**, page by page, with all defaults: [docs/feature-guide.md](docs/feature-guide.md), also as a PDF to print. The key sheet is up to date again.
+
 ### Fixed
 - A firmware update no longer wipes your keymap, macros and settings.
 - The connection to the app could stop during an upload until the keyboard was plugged in again.
