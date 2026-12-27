@@ -31,7 +31,7 @@ layer 2 (restart). Every key can be changed in the PC app (Keymap page) or with 
 
 ## Knob
 
-Turn = volume, press = play / pause. Hold **Fn** and the knob works the screen instead: turn = move, press = select, hold = back, hold on = home page **[not tested on hardware]**.
+Turn = volume, press = play / pause. Hold **Fn** and the knob works the screen instead: turn = move, press = select, hold = back, hold on = home page.
 
 ## Lighting
 
@@ -49,7 +49,7 @@ More effects and per-key colours are in the PC app (Key lights page): [lighting.
 ## Screen
 
 - Fn+Del turns the screen on and off.
-- Fn + turn the knob (or Fn+PgDn / Fn+PgUp) changes the page: status, picture, then the other pages. [not tested on hardware]
+- Fn + turn the knob (or Fn+PgDn / Fn+PgUp) opens the list of pages and moves in it; hold Fn+PgDn or Fn+PgUp to scroll on. Press the knob or Fn+Enter to open the page.
 - Fn+F3 / Fn+F4: screen dimmer / brighter (OpenZoom screen firmware only).
 - Fn+F5 stopwatch start / pause, Fn+F6 25-minute Pomodoro timer, Fn+Home reset the timer **[not tested on hardware]**.
 

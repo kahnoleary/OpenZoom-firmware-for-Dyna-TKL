@@ -34,14 +34,14 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Live parts in themes:** figures, signs and lights that come and go by themselves over a film, with the time, a notification, Caps Lock or the weather.
 - **Live 3D objects in themes:** the screen itself draws up to eight of them in front of a film or a picture. They turn, swing, work as clock hands, and react to the same things.
 - **It helps itself:** after a crash the screen starts again; after three in a row it shows the built-in clock instead of the theme.
-- **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm. In the app it is the first entry of the theme list, *Milled (built in)*, with the choice of metal. **[built]**
+- **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm. In the app it is the first entry of the theme list, *Milled (built in)*, with the choice of metal. **[HW]**
 - **Smoother:** 60 pictures a second on the cable, 47 on battery; heavy themes draw about twice as fast.
 - **Uploads are much faster**, and an update of the screen sends only what is new.
 
 ### Keyboard
-- **Game mode**, SOCD per game, and **smooth steering** with your keys as an Xbox controller.
+- **Game mode**, SOCD per game, and **smooth steering** with your keys as an Xbox controller (steering is **not tested in real use**: nobody has driven in a game with it yet).
 - **Battery log** with a graph and the time left. **Switch health** shows worn switches and filters keys that type double.
-- **Cat mode**, two jobs on one key, macros with blanks, and *Save what you just typed*.
+- **Cat mode**, two jobs on one key (**not tested in real use**: not tried with fast typing), macros with blanks, and *Save what you just typed*.
 - **Changed:** the screen is worked with Fn + knob. Ctrl + knob is Ctrl + volume again.
 
 ### Fixed
@@ -52,6 +52,7 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 
 ### Please know
 - Tested on one keyboard with Windows 11. What was tried on the keyboard and what was not is marked in the detailed list below ([HW] or [built]).
+- **Not tested in real use:** smooth steering in a game, and keys with two jobs during fast typing. Both are off until you set them up.
 - The app is not code-signed, so Windows may warn.
 
 ## Detailed changes in v1.1.0
@@ -65,23 +66,23 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Updating from 1.0:** the app keeps a copy of the part of the screen that holds its radio data before it writes the bigger firmware. The whole update from 1.0 was done on the keyboard: every key and macro was still there. **[HW]**
 - **Fixed:** at the start the app sometimes said "The keyboard did not answer" and connected a few seconds later: it took an answer to the live screen data for the one it was waiting for. **[HW]** (6 of 6 starts connect at once; before, 5 of 8 failed first)
 - **Switch health is calmer:** a key needs at least 3 doubles and 1 in 500 presses to be watched, 5 and 1 in 100 to be called worn. The filter of a key goes away again after 1,000 clean presses. **[built]**
-- **Fixed:** a click of the knob on the screen could be lost while the keyboard was sending much to it, as during an upload. Up to 8 clicks now wait for up to half a second. Needs the new keyboard firmware. **[built]**
+- **Fixed:** a click of the knob on the screen could be lost while the keyboard was sending much to it, as during an upload. Up to 8 clicks now wait for up to half a second. Needs the new keyboard firmware. **[HW]** (knob and typing during a theme upload)
 - **The Lights page is easier on the graphics card:** at most 57 redraws a second (before up to 86, measured off screen), and none while nothing moves.
 - **Fixed in the new window:** the arrow keys jumped between the rows of the keyboard; Enter did not press a button; a slow second click on a list opened it again.
-- **Game mode** (Fn+G, or by itself while the PC app runs and a game is in front): the Windows key does nothing, combos pause, tap dance keys send their single-tap key at once, and the 2.4 GHz link stays awake. Each part can be switched off. **[built]**
+- **Game mode** (Fn+G, or by itself while the PC app runs and a game is in front): the Windows key does nothing, combos pause, tap dance keys send their single-tap key at once, and the 2.4 GHz link stays awake. Each part can be switched off. Fn+G and the blocked Windows key **[HW]**, the rest **[built]**
 - **SOCD per game:** on, off or the saved setting. Off for Counter-Strike 2 by default. **[built]**
-- **Smooth steering** for racing games (Fn+J or per game, cable only): the keyboard can show up as an Xbox controller too, and your driving keys work it. The wheel turns gradually with an adjustable gentle start, a precision key holds a smaller angle, slides are caught at their own speed, pedals press gradually, and other keys become controller buttons. Settings can differ per game. In games that share their speed, the app can reduce steering at high speed. Off until you switch it on. **[built]**
+- **Smooth steering** for racing games (Fn+J or per game, cable only): the keyboard can show up as an Xbox controller too, and your driving keys work it. The wheel turns gradually with an adjustable gentle start, a precision key holds a smaller angle, slides are caught at their own speed, pedals press gradually, and other keys become controller buttons. Settings can differ per game. In games that share their speed, the app can reduce steering at high speed. Off until you switch it on. The controller shows up in Windows **[HW]**; **the steering itself is not tested in a game**.
 - **Battery log:** the keyboard records its battery level; the new Battery page shows a graph, the time left and the use per day of the last times on battery. **[HW]**
 - The new window draws every light effect as the keyboard shows it: rainbow chevron, reactive, snow and the two audio effects too. Tested in the app only.
 - The screen in the app moves by itself, 20 pictures a second as on the keyboard (it was 2), and pauses while the window is minimised or in the tray. *Play the movement* switches it off. Tested in the app only.
 - **Themes up to 9.25 MB** instead of 2 MB. The storage of the screen is divided anew: a theme or GIF already on the screen stays until you send a new one. The maker's own pictures are no longer shown. The new storage runs on the owner's keyboard; themes of 3.7 and 6.7 MB were sent. **[HW]**
-- **Films as theme backgrounds:** a theme can play a film of about half a minute, up to 60 pictures a second, with the clock, the text, snow and stars live on top. `tools/film/make_film.py` makes one from pictures; see [docs/screen-films.md](docs/screen-films.md). **[HW]** on the cable; not tried on battery.
+- **Films as theme backgrounds:** a theme can play a film of about half a minute, up to 60 pictures a second, with the clock, the text, snow and stars live on top. `tools/film/make_film.py` makes one from pictures; see [docs/screen-films.md](docs/screen-films.md). **[HW]** on the cable and on battery (there by eye).
 - **Live parts over a film:** up to 96 pictures in a theme that fall, fade, flicker or light up when the time, the notifications, Caps Lock, the connection, the battery or the weather changes. **[HW]** for three themes: 6.3 to 6.6 ms a picture, none of 624 late. The parts for the weather and the battery are only tested on the PC; see [docs/screen-parts.md](docs/screen-parts.md).
-- **Live 3D objects:** up to eight in a theme, with 208 faces together, over a film or a still picture. The preview in the app draws them too. **[HW]** for the speed on the cable only: 4.3 to 6.8 ms a picture over a still picture, 5.5 to 10.7 ms over the moving films of six example themes; one picture may take 16.6 ms. A single late picture when a film starts over (20 ms) comes from the film packer and is fixed there (*Night Drive*: 0 of 720 late, before 6 of 402). Four large objects over a heavy film, or a film that changes the whole display all the time, are too much. How it looks on the display and how it runs on battery has not been checked. `tools/scenes/make_live3d.py` and `make_film3d.py` make examples; see [docs/screen-scenes.md](docs/screen-scenes.md).
+- **Live 3D objects:** up to eight in a theme, with 208 faces together, over a film or a still picture. The preview in the app draws them too. **[HW]** for the speed on the cable only: 4.3 to 6.8 ms a picture over a still picture, 5.5 to 10.7 ms over the moving films of six example themes; one picture may take 16.6 ms. A single late picture when a film starts over (20 ms) comes from the film packer and is fixed there (*Night Drive*: 0 of 720 late, before 6 of 402). Four large objects over a heavy film, or a film that changes the whole display all the time, are too much. *Night Drive* looks right on the display and stays smooth on battery, by eye. `tools/scenes/make_live3d.py` and `make_film3d.py` make examples; see [docs/screen-scenes.md](docs/screen-scenes.md).
 - **The screen starts again after a crash.** Before, it stayed frozen until its power was cut. It remembers where and why it crashed, for command `0x78`. An endless loop is not covered. **[built]**; crashed on purpose in a simulator, see [docs/screen-restart.md](docs/screen-restart.md).
-- **The clock Milled:** the first page while no theme is stored and the look is Glass (silver) or Calm (gunmetal); Classic keeps the plain clock. The ring round the number of notifications lights up when one arrives. **[built]**
+- **The clock Milled:** the first page while no theme is stored and the look is Glass (silver) or Calm (gunmetal); Classic keeps the plain clock. The ring round the number of notifications lights up when one arrives. **[HW]** (basic use)
 - **Heavy themes draw about twice as fast** (Black Hole 33 to 15 ms a step, Cataclysm 68 to 30), with the same picture. **[HW]**
-- **The screen refreshes 60 times a second on the cable** (47 on battery, as before). **[HW]** on the cable; the change to 47 on battery is not tried yet.
+- **The screen refreshes 60 times a second on the cable** (47 on battery, as before). **[HW]**
 - **Screen keys:** hold Fn+Backspace (or Fn+Esc) for half a second to go straight to the home page. Needs both new firmwares. **[built]**
 - **Changed: Fn + knob works the whole screen**, Ctrl + knob no longer does: turn = move, press = select, hold = back, hold on = the home page. Ctrl + knob is Ctrl + volume again. A saved keymap gets the new knob keys by itself, unless you had put something else than the volume there. **[built]**
 - **Page menu on the keyboard's screen:** Fn + knob opens a list of every page and chooses in it, a press of the knob (or Fn+Enter) opens the page. As a List or as a Knob, with five kinds of icons: Screen > Pages > Look and page menu in the app; the screen remembers it. **[HW]**
@@ -96,21 +97,20 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Cat mode:** a paw on the keys locks the keyboard until you hold both Shift keys for a second. Off until you switch it on; Fn+B locks by hand. **[HW]**
 - **Save what you just typed:** Fn+M turns the last keys into a macro, Fn+comma plays it. Off until you switch it on in the app. **[HW]**
 - **Macros with blanks:** a macro can stop where you type something yourself; Tab goes on. **[built]**
-- **Two jobs on one key (Mod-Tap):** set on the Keymap page; the keyboard learns how long your taps and holds last. **[built]**
+- **Two jobs on one key (Mod-Tap):** set on the Keymap page; the keyboard learns how long your taps and holds last. **Not tested in real use.**
 - **Earlier keymaps:** the app keeps every change to the keys and can put an earlier keymap back. Tested in the app only.
 - **Complete settings backup:** the file now also holds the macros, SOCD, advanced keys, lights per layer, per-key colours, game mode, steering and smart keys. The app says so when something could not be saved (over Bluetooth: the macros). Older files still work, older app versions cannot read the new ones. Tested in the app only.
 - **A backup by itself:** the app saves your keyboard settings before a keyboard firmware update (no file, no update) and before a restore. Tested in the app only.
-- **The app looks and works new:** five areas with 21 pages instead of 5 pages with 14 tabs, a flat quiet look in light and dark, one drawing of the keyboard for keys, lights and switch health, one **Save to keyboard** and one **Undo** for everything, a list of changed keys with *Put back*, and a plain sentence where something needs the cable. Your settings stay. Tested with a stand-in keyboard only.
+- **The app works new:** one drawing of the keyboard for keys, lights and switch health, one **Save to keyboard** and one **Undo** for everything, a list of changed keys with *Put back*, and a plain sentence where something needs the cable. Your settings stay. Tested with a stand-in keyboard only.
 - Key colours no longer save themselves; they follow the common setting *Save changes by itself*, which is off at first.
-- The app's menu has a tone of your accent colour, and each of the five areas has its own colour.
-- **A second style, Glass** (App Preferences > Appearance > Style): see-through rounded sheets over a soft picture in your accent colour, real blur under lists, questions and the save bar; for light and dark. Flat stays the default.
+- **A second style, Glass** (Preferences > Appearance > Style): see-through rounded sheets over a soft picture in your accent colour, real blur under lists, questions and the save bar; for light and dark. Flat stays the default.
 - A second click on a dropdown list closes it; links use a readable shade of the accent colour.
 - **Screen updates without opening the keyboard:** the screen restarts into its update mode by itself. The top half only has to come off when the app asks: the first time (original firmware, or v1.0.0 and older) and when the screen hangs. Restart and reading **[HW]**, a whole update this way not yet tried.
 - **Faster screen:** animated themes no longer lose steps (seen on a heavy theme) **[HW]**; the first picture comes sooner and the page key works at once **[built]**.
-- Short transitions (about 0.2 s): the menu's mark glides to the chosen page, areas and settings open and close softly, pages slide in a little. *Smooth animations* (Appearance) turns them off.
+- Short transitions (about 0.2 s) between pages and settings. *Smooth animations* (Appearance) turns them off.
 - The app's menu names its author: By Athomix.
 - **The app has a new window:** your keyboard, drawn as it is, stays in the middle; you choose keys on it, its lights and new legends show on it, and the settings lie below. All pages, light and dark, flat and glass. On Windows 11 its title bar has the colour of the window. The three lamps of the drawn keyboard show when the app connects (a light runs to and fro) and saves (from the middle outwards, then a flash). The window before it is gone.
-- **Fixed:** a firmware update no longer wipes your keymap, macros and settings, when they were saved by v1.0.0 or newer. **[built]**
+- **Fixed:** a firmware update no longer wipes your keymap, macros and settings, when they were saved by v1.0.0 or newer. **[HW]** (1.0 to 1.1)
 - The macro memory is 100 bytes smaller.
 
 ## v1.0.0 (Release 1.0, 2026-12-18)

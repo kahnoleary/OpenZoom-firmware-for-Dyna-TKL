@@ -41,15 +41,15 @@ Type a few words and turn the knob. Then set up wireless again; old pairings may
 ## 4. Start the app
 1. In the app's folder, start **OpenZoomTKLToolbox.exe**. Keep the `_internal` folder next to it. It is not code-signed, so Windows may warn:
    *More info*, *Run anyway*.
-2. Open **Keyboard**. If it does not say it is connected, press **Connect / refresh**.
+2. It finds the keyboard by itself: at the top right it says **USB cable**. If not, open **Preferences**, **Connection** and press **Look for the keyboard again**.
 
 ## 5. Write the screen firmware
 Read this whole step first: halfway through you take the top half of the keyboard off and put it back on.
 
-1. In the app: **Updates**, part **Screen firmware**.
+1. In the app: **Preferences**, **Updates**, part **Screen**.
 2. Press **Check for a new version**, then **Download and check**. Nothing has been changed yet.
 3. Hold the button **Hold to write** until it starts. Leave the USB cable in.
-4. When the page asks for it, **take the top half of the keyboard off**, so that the screen is disconnected.
+4. When a large box with a countdown asks for it, **take the top half of the keyboard off**, so that the screen is disconnected.
 5. **Put the top half back on**, within 2 minutes. (Later updates do not need this: the screen then restarts by itself.)
 6. Wait for **Done**, about 3 minutes. Do not unplug the cable and do not close the app.
 
@@ -60,17 +60,17 @@ between the app and the screen is missing.
 If it fails, the screen may stay dark. The module's own start-up program cannot be overwritten, so do steps 3 to 5 again.
 
 ## 6. Set up the screen
-1. **Screen Theme**: choose a design under **Preset**, then press **Send theme to screen**. Large animated themes take up to 3.5 minutes.
-2. **Screen Theme, Pages on the screen**: switch on the pages you want (weather, system monitor, now playing, ...).
-3. **Screen**: type your city for the weather, and switch on live PC data, now playing and notifications as you like.
-4. **Settings**: *Start with Windows* keeps the clock, weather and live data up to date. They need the app running.
-5. Without the cable: **Screen Theme**, card **Keyboard screen**, **Pair over Bluetooth**, with the cable still in. Follow the text there (hold both
-   **Ctrl** and both **Shift** keys for 3 seconds). Then switch on **Use Bluetooth when the cable is not connected**. Your PC needs Bluetooth.
+1. **Screen**, **Theme**: choose a design under **Preset**, then press **Send**. Large animated themes take up to about 2 minutes. *Milled (built in)* is the clock the screen shows without a theme.
+2. **Screen**, **Pages**: switch on the pages you want (weather, system monitor, now playing, ...).
+3. On the same page: type your city for the weather, and switch on live data, now playing and notifications as you like.
+4. **Preferences**, **Startup**: *Start with Windows* keeps the clock, weather and live data up to date. They need the app running.
+5. Without the cable: **Preferences**, **Connection**, **Pair with the screen**, with the cable still in. Follow the text there (hold both
+   **Ctrl** and both **Shift** keys for 3 seconds). Then switch on **Use Bluetooth when the cable is not in**. Your PC needs Bluetooth.
 
-Turn the knob while holding **Ctrl** to change pages. All keys: [quick start](user-guide-quickstart.md).
+Hold **Fn** and turn the knob to choose a page, press the knob to open it. All keys: [quick start](user-guide-quickstart.md).
 
 ## Later updates
-The page **Updates** does both: **Keyboard firmware** first, then **Screen firmware**. For the app itself, download the
+**Preferences**, **Updates** does both: **Keyboard** first, then **Screen**. For the app itself, download the
 new zip; your settings are kept.
 
 ## Going back

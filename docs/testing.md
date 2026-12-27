@@ -128,7 +128,7 @@ one owner's keyboard (one unit), basic use. Test IDs (W1, B1, ...) are used in t
 | GM4 | SOCD "On in this game" and "Off in this game" override the saved setting only while that game is in front | [built] |
 | ST1 | Xbox controller switched on in the app: the keyboard reconnects by itself, Windows lists an Xbox 360 controller, typing and the app still work | [HW] owner's keyboard 2026-12-25, checked from the PC: 3.5 s without the keyboard, then the controller, the app link and the screen link are there; typing not tried |
 | ST2 | "Try it here": wheel, pedals and buttons move with the keys; the precision key holds half a turn; Full pedal | [built] |
-| ST3 | A racing game shows Xbox buttons and steers; no switching between keyboard and controller signs | [built] |
+| ST3 | A racing game shows Xbox buttons and steers; no switching between keyboard and controller signs | [built], left out before 1.1: not tested in real use |
 | ST4 | A game with its own settings gets them, another one the common ones | [built] |
 | ST5 | Less steering at high speed in a game that shares its speed | [built] |
 | ST6 | Controller switched off: Windows no longer lists it; also after PC sleep and after a replug | [HW] 2026-12-25: gone after switching off; sleep and replug not tried |

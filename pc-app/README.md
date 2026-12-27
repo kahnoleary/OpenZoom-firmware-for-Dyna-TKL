@@ -8,11 +8,11 @@ Protocol: `docs/lcd.md`. Only the image-upload sequence is implemented for the s
 never sends OTA, reset or factory commands.
 
 ## Pages (menu)
-- **Layout & Keys:** Keymap, Macros, Advanced keys, Programs, Key lock
-- **Display & Lighting:** Screen theme, Screen pages, Picture or GIF, Key lights, Brightness and sleep
-- **Performance & Connection:** Connection, Speed, Games, Battery, Switch health
-- **Firmware & Storage:** Updates, Backup and history, Recovery
-- **App Preferences:** Appearance, Startup, Logs and about
+- **Keys:** Keymap, Macros, Advanced keys, Programs, Key lock
+- **Lights:** Whole keyboard, Single keys, Per layer, Brightness and sleep
+- **Screen:** Theme, Pages, Picture or GIF
+- **Games:** Your games, Steering, Key pairs, Speed
+- **Preferences:** Connection, Battery, Switch health, Updates, Backup and history, Recovery, Appearance, Startup, Logs and about
 
 What each page holds and why: [docs/ux-redesign.md](../docs/ux-redesign.md). The code: [docs/gpu-ui.md](../docs/gpu-ui.md).
 

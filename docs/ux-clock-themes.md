@@ -78,7 +78,7 @@ The owner wants to make the screen firmware faster first, so that these themes c
 **What they want from the screen:** a full 3D picture is 110 KB. A new figure changes the light and shadow round it too, so a minute change is a cross-fade of up to half the
 screen, not one small box. Moving rain, sparks and wheels want 20 to 30 pictures a second beside it.
 
-**Milled in the firmware** (written and tested on the PC on 2026-12-25; in the firmware on the screen since 2026-12-26, but nobody has looked at the clock itself there yet):
+**Milled in the firmware** (written and tested on the PC on 2026-12-25; on the screen since 2026-12-26, and seen there by the owner on 2026-12-27: works):
 
 - `firmware/screen/app/mill.h` draws it, `mill_hw.h` and `mill_task` in `film_task.h` tie it to the screen, `millart.h` holds the pictures. It is the first page while no theme is stored and the look is Glass (silver) or Calm (gunmetal); with Classic the plain clock of before stays.
 - The pictures come from `docs/ux/screen/clock/mill_shapes.py`, `mill_light.py` (in Blender) and `mill_pack.py`, in this order: 0.35 MB a metal and 50 KB for the cutter's way. The firmware is 1.36 MB, of 2 MB.

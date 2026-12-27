@@ -104,8 +104,8 @@ Set in the PC app, stored in the keyboard, working over USB, Bluetooth and 2.4 G
 | [Combos](advanced-keys.md) | Two keys together send something else (8) | Tested on hardware |
 | [Program profiles](program-profiles.md) | Key replacements that change with the program in front (app watches the active window; keyboard does it on USB, the app types them on the PC over Bluetooth / 2.4 GHz) | Built, not tested |
 | [Key overrides](advanced-keys.md) | Modifier + key sends something else, e.g. Shift+Backspace = Delete (8) | Tested on hardware |
-| [Game mode](game-mode.md) | Fn+G, or by itself when a game is in front: no Windows key, no combos or tap dance, 2.4 GHz link stays awake, SOCD per game | Built, not tested on hardware |
-| [Smooth steering](smooth-steering.md) | The driving keys work an Xbox controller: the wheel turns gradually, with a precision key, pedals, buttons, settings per game and less steering at high speed; cable only | Built, not tested on hardware |
+| [Game mode](game-mode.md) | Fn+G, or by itself when a game is in front: no Windows key, no combos or tap dance, 2.4 GHz link stays awake, SOCD per game | Fn+G and the Windows key tested on hardware (owner 2026-12-27); the rest built |
+| [Smooth steering](smooth-steering.md) | The driving keys work an Xbox controller: the wheel turns gradually, with a precision key, pedals, buttons, settings per game and less steering at high speed; cable only | Controller shows up in Windows; not tested in a game |
 | [Switch health](switch-health.md) | Presses and contact bounces per key on a coloured keyboard; a key that types double is filtered by itself | Tested on hardware (owner 2026-12-25; the newer, calmer limits are not) |
 | [Cat mode](cat-mode.md) | A paw on the keys locks the keyboard; both Shift keys unlock it | Tested on hardware (owner 2026-12-24, basic use) |
 | [Save what you just typed](macros.md#save-what-you-just-typed) | Fn+M turns the last keys into a macro, Fn+comma plays it; off until switched on | Tested on hardware (owner 2026-12-24, basic use) |
@@ -119,7 +119,7 @@ Set in the PC app, stored in the keyboard, working over USB, Bluetooth and 2.4 G
 ## PC app (OpenZoom, Windows 11)
 
 - Upload images and GIFs, check the preview, and send weather and time to the screen (see Screen above).
-- **Look and menu (version 1.1):** five areas with 21 pages, a flat quiet look in light and dark, one drawing of the keyboard for keys, lights and switch health, one Save and one Undo, changed keys with *Put back*, and a plain sentence wherever the cable is needed. Tested with a stand-in keyboard only; see [ux-redesign.md](ux-redesign.md).
+- **Look and menu (version 1.1):** your keyboard, drawn as it is, stays in the middle; Keys, Lights, Screen and Games at the top, everything rare under Preferences, one Save and one Undo, changed keys with *Put back*, and a plain sentence wherever the cable is needed. Tested with a stand-in keyboard only; see [ux-redesign.md](ux-redesign.md).
 - **Keybinding from the app:** rebinding a key and the weather icons work on the owner's keyboard (owner 2026-12-07).
 - **Auto-connect:** connects when the cable is plugged in and drops when it is pulled. Can be switched off. Built.
 - **System monitor:** CPU and GPU temperature, fan speed and network speed are sent to the screen's system info page (Screen pages > System information). CPU temperature and fans need the optional elevated sensor helper (LibreHardwareMonitor, scheduled task `OpenZoom Sensors`, one Windows prompt to install); without administrator rights the app says so and everything else keeps working. Built; how the screen scales the fan and network values is not verified.
