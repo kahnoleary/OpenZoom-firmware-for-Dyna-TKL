@@ -249,7 +249,7 @@ def bridge(monkeypatch):
     k = Keyboard()
 
     class Me:
-        _img, _with_lights, progress, said = b"theme", B.ThemeBridge._with_lights, None, None
+        _img, _with_lights, progress, said, milled = b"theme", B.ThemeBridge._with_lights, None, None, False
         def _run(self, job, text): self.said = text + (job(type("Link", (), {"t": k})()) or "")
     return B, Me(), k
 

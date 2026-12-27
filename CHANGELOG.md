@@ -33,6 +33,7 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Films as theme backgrounds**, about half a minute at up to 60 pictures a second, and themes up to 9.25 MB (it was 2).
 - **Live parts in themes:** figures, signs and lights that come and go by themselves over a film, with the time, a notification, Caps Lock or the weather.
 - **Live 3D objects in themes:** the screen itself draws up to eight of them in front of a film or a picture. They turn, swing, work as clock hands, and react to the same things.
+- **Seven example themes** to download with the release, `OpenZoom-themes-v1.1.0.zip`: *Black Hole Film*, and *Night Drive*, *Planet of Signs*, *Lantern*, *Stone*, *Sword* and *Weather Vane* with live 3D objects. Import them under Screen > Theme > Theme file.
 - **It helps itself:** after a crash the screen starts again; after three in a row it shows the built-in clock instead of the theme.
 - **A new clock**, milled from metal, as the first page while you have no theme: silver with the look Glass, gunmetal with Calm. In the app it is the first entry of the theme list, *Milled (built in)*, with the choice of metal. **[HW]**
 - **Smoother:** 60 pictures a second on the cable, 47 on battery; heavy themes draw about twice as fast.

@@ -80,7 +80,7 @@ def build(out):
               ("2", "Connection modes: USB, Bluetooth, 2.4 GHz. Bluetooth names: OpenZoom TKL BT1 / BT2 / BT3. Software: the OpenZoom PC app "
                     "(Windows) and VIA-compatible tools."),
               ("3", "Up to 3 Bluetooth hosts and one 2.4 GHz receiver. Plugging in the USB cable switches to USB; unplugging goes back to the last wireless host."),
-              ("4", "On battery the lights switch off after 1 minute without typing; the screen, radio and processor go into deep sleep after 10 minutes. "
+              ("4", "On battery the lights switch off after 1 minute without typing; the screen, radio and processor go into deep sleep after 15 minutes. "
                     "Fn+Caps sleeps the keyboard at once. USB power keeps the keyboard awake."),
               ("5", "<b>Fn</b> is the key left of Right Ctrl. 'Hold Fn' means hold it while pressing the second key. Key names are the labels of the base layer."),
               ("6", "The Notes column says what was checked: <b>Tested (basic use)</b> = tried on the developer's keyboard, not fully verified; "
@@ -125,13 +125,13 @@ def build(out):
     s += [keytable([
         ("LCD screen control", [
             ("Fn+Del", "Tap", "Screen on / off (remembered). Fn+RShift+Del does the same.", OK),
-            ("Fn + knob turn", "Turn", "Screen menu up (counter-clockwise) / down (clockwise). No volume change. See section 3.", NT),
-            ("Fn + knob press", "Hold", "Back; held on for more than a second: the home page.", NT),
-            ("Fn+Enter", "Tap", "Select / enter the sub-page. Fn + knob press does the same. Opens the screen menu or the notification reader (section 3).", OK),
-            ("Fn+PgUp / Fn+PgDn", "Tap", "Menu down / up", OK),
-            ("Fn+Esc", "Tap", "Back to the previous page. Fn+Backspace does the same.", OK),
+            ("Fn + knob turn", "Turn", "Opens the page menu and moves in it: up (counter-clockwise) / down (clockwise), round and round. No volume change. See section 3.", OK),
+            ("Fn + knob press", "Tap / hold", "Tap: select. Held 0.3 s: back. Held on for more than a second: the home page.", OK),
+            ("Fn+Enter", "Tap", "Select, like Fn + knob press. Opens the page menu or the notification reader (section 3).", OK),
+            ("Fn+PgUp / Fn+PgDn", "Tap or hold", "Page menu down / up; held: scrolls on, round and round.", OK),
+            ("Fn+Esc", "Tap / hold", "Back. Held for half a second: the home page. Fn+Backspace does the same.", OK),
             ("Fn+RShift+Enter", "Tap", "Back", NT),
-            ("Fn+F3 / Fn+F4", "Tap or hold", "Screen backlight dimmer / brighter in steps of 5% (100 down to 5); repeats while held. Only with the OpenZoom screen firmware. Not the computer's display brightness (that is Fn+F1 / F2).", "Built, not yet tested (CHANGELOG says tested)"),
+            ("Fn+F3 / Fn+F4", "Tap or hold", "Screen backlight dimmer / brighter in steps of 5% (100 down to 5); repeats while held. Only with the OpenZoom screen firmware. Not the computer's display brightness (that is Fn+F1 / F2).", OK),
             ("Fn+F5", "Tap", "Screen stopwatch: first press starts, then pause / resume. Only with the OpenZoom screen firmware.", NT),
             ("Fn+F6", "Tap", "Screen Pomodoro timer, 25 minutes focus / 5 minutes break. A banner shows when a period ends.", NT),
             ("Fn+Home", "Tap", "Reset the screen timer", NT),
@@ -139,6 +139,10 @@ def build(out):
         ("Keyboard settings", [
             ("Fn+N", "Tap", "N-key rollover on / off. The N key flashes green (now on) or red (now off) for half a second. On by default.", OK),
             ("Fn+Win", "Tap", "Lock / unlock the Windows key", OK),
+            ("Fn+G", "Tap", "Game mode on / off: the Windows key does nothing, combos and tap dance pause. The G key flashes green (on) or red (off).", OK),
+            ("Fn+J", "Tap", "Smooth steering on / off, once the Xbox controller is switched on in the PC app (cable only). The J key flashes.", "Not tested in a game"),
+            ("Fn+B", "Tap", "Lock the keyboard (cat mode); hold both Shift keys for a second to unlock.", OK),
+            ("Fn+M / Fn+,", "Tap", "Save what you just typed as macro 15 / play it. Off until switched on in the PC app.", OK),
             ("Fn+Q", "Hold 5 s", "Windows key layout (default). Released early, a plain Q is typed.", NT),
             ("Fn+W", "Hold 5 s", "Mac key layout (Alt and GUI swapped). Released early, a plain W is typed.", NT),
             ("Fn+F1 / Fn+F2", "Tap", "Display brightness down / up (sent to the computer; what happens depends on the computer)", NT),
@@ -146,9 +150,8 @@ def build(out):
             ("Fn+F10 / F11 / F12", "Tap", "Mute / volume down / volume up", NT),
         ]),
         ("Knob", [
-            ("Turn", "Turn", "Volume down / up (also with Fn held)", NT),
-            ("Press", "Tap", "Play / pause (with Fn held: select on the screen)", NT),
-            ("Ctrl + turn", "Turn", "Screen pages and menu (section 3); the computer gets no volume change", OK),
+            ("Turn", "Turn", "Volume down / up (with Fn held: the page menu of the screen)", OK),
+            ("Press", "Tap", "Play / pause (with Fn held: select on the screen)", OK),
         ]),
         ("Reset and restart", [
             ("Fn+Left Shift+R", "Hold 5 s", "Factory reset: clears every saved setting (keymap, lighting, macros, tables, weather, wireless host, and more). The R key flashes red while held; let go of Left Shift to cancel.", NT),
@@ -157,62 +160,54 @@ def build(out):
     ], header=False)]
 
     s += [PageBreak(), section("3. Screen commands (OpenZoom screen firmware)"), Spacer(1, 1 * mm),
-          P("Keys and knob that act on the keyboard screen. They are sent only to the OpenZoom screen firmware. The screen menu "
-            "was opened on a real screen (open, move, close) but its items are not each tested yet; its settings are kept in the screen's memory only (lost at power-off)."), Spacer(1, 1.5 * mm),
+          P("Keys and knob that act on the keyboard screen. They need the OpenZoom screen firmware 1.1."), Spacer(1, 1.5 * mm),
           keytable([
-              ("Pages", [
-                  ("Fn + knob turn, Fn+PgDn / Fn+PgUp", "Turn / tap", "While no menu or notification is open: counter-clockwise or Fn+PgDn goes to the next page, clockwise or Fn+PgUp to the previous one. Order: status page, picture page, then the other pages of the look (the built-in pages that are switched on).", NT),
+              ("Page menu", [
+                  ("Fn + knob turn, Fn+Enter, Fn+PgUp / Fn+PgDn", "Turn / tap", "Open the menu: a list of every page of the screen, as a list or as a knob (chosen in the PC app).", OK),
+                  ("Fn + knob turn / Fn+PgUp / Fn+PgDn", "Turn / tap / hold", "Move: clockwise or Fn+PgUp down, counter-clockwise or Fn+PgDn up. Held keys scroll on. After the last page comes the first.", OK),
+                  ("Fn + knob press or Fn+Enter", "Tap", "Open the chosen page.", OK),
+                  ("Fn+Esc, Fn+Backspace or Fn + knob held", "Tap / hold", "Close the menu and go back to the page before. It also closes by itself after 30 s without a key.", OK),
               ]),
-              ("Screen menu", [
-                  ("Fn+Enter", "Tap", "Open the menu on any page except the picture page. It closes by itself after 12 s without a key. On the notifications page it opens the menu only while no notification is stored (otherwise it starts the reader, below).", OK),
-                  ("Fn + knob turn / Fn+PgUp / Fn+PgDn", "Turn / tap", "Move up (counter-clockwise or Fn+PgDn) or down (clockwise or Fn+PgUp) in the list, wrapping round.", OK),
-                  ("Fn+Enter or Fn+knob press", "Tap", "Change the highlighted item (below).", OK),
-                  ("Fn+Esc (or Fn+Backspace)", "Tap", "Close the menu and return to the page.", OK),
-              ]),
-              ("Menu items", [
-                  ("Brightness", "Select", "Cycles the backlight 100%, 75%, 50%, 25%, 10%, then 100% again.", NT),
-                  ("Layer banner", "Select", "Banner when the layer changes: ON / OFF.", NT),
-                  ("Battery banner", "Select", "Low-battery banner: ON / OFF.", NT),
-                  ("Stopwatch", "Select", "Starts the stopwatch; selecting again while it runs resets it (shows RUN / OFF).", NT),
-                  ("Pet page", "Select", "Typing pet page on / off.", NT),
-                  ("Close", "Select", "Closes the menu.", NT),
+              ("Home page", [
+                  ("Fn+Esc or Fn+Backspace", "Hold 0.5 s", "Straight to the home page. Fn + knob held for more than a second does the same.", NT),
               ]),
               ("Reading notifications", [
                   ("Fn+Enter", "Tap", "On the notifications page: open the newest notification.", OK),
-                  ("Fn + knob turn, Fn+PgUp / Fn+PgDn", "Turn / tap", "Go through them one by one: clockwise or Fn+PgUp next, counter-clockwise or Fn+PgDn previous, wrapping round. A new message does not move the one being read.", OK),
+                  ("Fn + knob turn, Fn+PgUp / Fn+PgDn", "Turn / tap", "Go through them one by one: clockwise or Fn+PgUp next, counter-clockwise or Fn+PgDn previous.", OK),
                   ("Fn+Esc or Fn+Enter", "Tap", "Back to the overview. It also goes back by itself after a minute without a key.", OK),
               ]),
           ], header=True), Spacer(1, 1.5 * mm),
-          P("Notification reading needs 'App and sender' or 'App, sender and message' in the PC app (Theme tab, Notifications page). Up to 18 pages; "
-            "a long message uses several. The texts go to the screen only and are not saved. In the PC app the Theme tab also sets pages on the "
-            "screen, the Screen font, brightness and the Update screen firmware button (docs/screen-update.md).", note), Spacer(1, 3 * mm)]
+          P("Notification reading needs 'App and sender' or 'App, sender and message' in the PC app (Screen, Pages, Notifications). The texts go to the screen only "
+            "and are not saved. Theme, pages, looks and the page menu's icons are set in the PC app under Screen; brightness under Lights.", note), Spacer(1, 3 * mm)]
 
     s += [section("4. Flash mode (updating the firmware)"), two_col([
         ("LShift + RShift + B", "Hold both Shift keys and press B: the keyboard enters flash mode (USB device 2E3C:DF11). Tested."),
         ("Esc while plugging in", "Hold Esc while plugging in the USB cable. Built, not yet tested."),
         ("DFU button", "Hold the DFU button under the PCB and plug in the cable. Built, not yet tested."),
-        ("OpenZoom PC app", "Settings > Update firmware downloads the latest release and does the flashing for you. Tested."),
-        ("Screen firmware", "Theme tab > Update screen firmware... updates the screen module itself (separate from the keyboard; the first time you take the top half of the keyboard off and put it back on when the app asks). Tested on hardware (one unit, Windows): download, real update, skip when identical."),
+        ("OpenZoom PC app", "Preferences > Updates > Keyboard downloads the latest release and does the flashing for you. Tested."),
+        ("Screen firmware", "Preferences > Updates > Screen updates the screen module itself (separate from the keyboard). The first time you take the top half of the keyboard off and put it back on when the app asks. Tested."),
     ], widths=(0.24, 0.76)), Spacer(1, 3 * mm)]
 
     s += [section("5. Typing tools (set in the PC app)"), Spacer(1, 1 * mm),
-          P("These work over USB, Bluetooth and 2.4 GHz. None is on a key by default: choose it in the app's Keymap list (Keyboard page) "
-            "and click a key. Combos and key overrides need no key. Details are in the docs folder."), Spacer(1, 1.5 * mm),
+          P("These work over USB, Bluetooth and 2.4 GHz. None is on a key by default: click a key on the app's page Keys "
+            "and choose it in the list. Combos and key overrides need no key. Details are in the docs folder."), Spacer(1, 1.5 * mm),
           keytable([
-              ("SOCD cleaning", [("Settings page", "Setup", "For games: opposite keys (A/D, W/S) are never sent together. Modes: last key wins, first key wins, neutral. Up to 4 pairs. Key code 'SOCD on/off' (OpenZoom) turns it on and off. Pauses while Caps Word is on.", OK)]),
+              ("Key pairs (SOCD)", [("Games, Key pairs", "Setup", "For games: opposite keys (A/D, W/S) are never sent together. Modes: last key wins, first key wins, neutral. Up to 4 pairs. Key code 'SOCD on/off' (OpenZoom) turns it on and off. Pauses while Caps Word is on.", OK)]),
               ("Caps Word", [("Key code Caps Word (Extras)", "Tap", "Capital letters until the word ends (letters, digits, _ - and Backspace keep it on; Space, Enter etc. end it; 5 s idle ends it).", OK)]),
               ("Repeat key", [("Key codes Repeat, Alt repeat (Extras)", "Tap", "Sends the last key again. Alt repeat goes the other way where that makes sense (for example Left becomes Right).", "Repeat tested; Alt repeat built, not yet tested")]),
-              ("Macros", [("Key codes Macro 0 to 15 (Macros)", "Tap", "Types a saved text or key sequence (16 macros, edited on the Macros tab).", OK)]),
-              ("Tap dance", [("Key codes Tap dance 0 to 7 (Extras)", "Tap, hold, double tap", "One key sends different things depending on how you press it (8 tap dances, Advanced keys tab).", OK)]),
-              ("Combos", [("Advanced keys tab", "Two keys together", "Two keys pressed within 30 ms send something else (8 combos).", OK)]),
-              ("Key overrides", [("Advanced keys tab", "Modifier + key", "While a modifier is held a key sends something else, for example Shift+Backspace = Delete (8 overrides).", OK)]),
+              ("Macros", [("Key codes Macro 0 to 15 (Macros)", "Tap", "Types a saved text or key sequence (16 macros, edited under Keys, Macros).", OK)]),
+              ("Tap dance", [("Key codes Tap dance 0 to 7 (Extras)", "Tap, hold, double tap", "One key sends different things depending on how you press it (8 tap dances, Keys, Advanced keys).", OK)]),
+              ("Combos", [("Keys, Advanced keys", "Two keys together", "Two keys pressed within 30 ms send something else (8 combos).", OK)]),
+              ("Key overrides", [("Keys, Advanced keys", "Modifier + key", "While a modifier is held a key sends something else, for example Shift+Backspace = Delete (8 overrides).", OK)]),
           ], header=False), Spacer(1, 3 * mm)]
 
     s += [section("6. Indicator lights"), two_col([
         ("Caps Lock", "The Caps Lock key lights white while Caps Lock is on."),
         ("Z / X / C / V", "The key of the selected wireless host flashes green while it connects and fast blue while pairing; then it goes back to its normal colour."),
         ("Number row", "While Fn+Insert is held, keys 1 to 0 show the battery level (see section 2)."),
-        ("N key", "Flashes green or red after Fn+N."),
+        ("N, G, J, M keys", "Flash green or red after Fn + the key: on or off."),
+        ("Three lights above the arrow keys", "While the PC app connects a light runs to and fro; while it saves they fill from the middle. Then a flash."),
+        ("All keys red", "The keyboard is locked (Fn+B or cat mode). Hold both Shift keys for a second."),
         ("R key", "Flashes red during the 5-second factory-reset hold."),
     ], widths=(0.2, 0.8)), Spacer(1, 3 * mm)]
 
@@ -221,13 +216,13 @@ def build(out):
           two_col([
               ("Pairing time", "Hold 3 seconds (original: 5 seconds)."),
               ("Fn+Backspace", "Screen 'back' (original: show battery level). The battery level is on Fn+Insert."),
-              ("Sleep time Space+Z / Space+X", "Removed: deep sleep after 10 minutes is the only setting."),
+              ("Sleep time Space+Z / Space+X", "Removed: the PC app sets when the lights go off and the keyboard sleeps (Lights, Brightness and sleep)."),
               ("Space+Backspace factory reset", "Replaced by Fn+Left Shift+R held 5 seconds."),
               ("Fn+Caps", "Sleeps the keyboard now (the original toggles a deep-sleep power state)."),
-              ("Fn+M, Fn+/ and Fn+RShift+H", "The charging-indicator switch, lighting test and battery light brightness keys are not in the OpenZoom key list."),
+              ("Fn+M, Fn+/ and Fn+RShift+H", "The charging-indicator switch, lighting test and battery light brightness keys are not in OpenZoom. Fn+M saves what you just typed."),
               ("Fn+RShift+Del", "The per-key screen display of the original is not implemented; this combination only toggles the screen like Fn+Del."),
           ], widths=(0.28, 0.72)), Spacer(1, 4 * mm),
-          P("Rebinding: the PC app's Keyboard tab and VIA-compatible tools can rebind keys; a saved keymap replaces the default one, so this manual "
+          P("Rebinding: the PC app's page Keys and VIA-compatible tools can rebind keys; a saved keymap replaces the default one, so this manual "
             "describes the default keymap. If this manual and the firmware disagree, the firmware is right: please open an issue at "
             "github.com/kikitheman/OpenZoom-firmware-for-Dyna-TKL.", note)]
 
