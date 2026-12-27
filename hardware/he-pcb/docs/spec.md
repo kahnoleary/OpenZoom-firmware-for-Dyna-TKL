@@ -28,7 +28,7 @@ A drop-in Hall Effect replacement for the stock PCB (`WQ301A1UBTG2 V2.0`), plus 
 | Main chip | AT32F405RCT7-7 | OWNER |
 | Radio | WCH CH585F on the board, and our own CH585F receiver with a USB-C socket; the original receiver will not work | OWNER |
 | Knob and screen | Removable, as now: the knob can be swapped for 1 key and the screen for 2 keys | OWNER |
-| Power switch | Physical slide switch, reached by pulling off the knob (section 5) | PROPOSED, position to be checked |
+| Power switch | Physical slide switch on the front, right of the up arrow key, reached with the top case off (section 5). Changed 2026-12-27, before: under the knob | OWNER |
 | Corner lights | LEDs directly on the main board if there is space | OWNER |
 | Sensors | TMAG5253, one per key, read through TMUX1208 multiplexers | OWNER |
 | Switches | Every key takes a magnetic switch or a normal MX-style mechanical switch, 3-pin or 5-pin, in a hot-swap socket | OWNER |
@@ -279,14 +279,15 @@ Every key takes both kinds of switch. (OWNER) The Glorious GMMK 3 HE does the sa
   - Cell B is not charged by any setting yet.
 - Key lights get 5 V from a TPS61023, switched by PA1. A cell alone is too low for the lights when it runs down.
 - All values: SHEET and CALC, nothing measured.
-- **Power switch:** a slide switch on the **underside**, with its lever reaching into a small slot in the PCB. The slot sits
-  inside the knob's opening in the plate, so pulling off the knob uncovers it. The case stays closed and nothing stands up
-  into the foam.
+- **Power switch:** a slide switch on the **front**, right of the up arrow key (OWNER, 2026-12-27). The foam, the plate and the top case
+  lie over it: it is reached with the top case off, through an opening of about 7 x 10 mm to be cut into the foam and the plate.
+  Two earlier places are out: under the knob runs the screen's ribbon, beside the screen cut-out sits a screw.
   - Example part: SHOU HAN MSK12C02 (JLCPCB C431540), 8 x 2.8 mm, 1.4 mm high, lever 1.6 mm. (PART)
   - It switches the enable pin of the cell selector, not the full current.
   - Off: the keyboard still works on USB, and the batteries can still charge.
-  - VERIFY: room for the slot between the gold pads and the edge of the opening, room for the switch body next to the
-    sensor, and that the slot does not touch the knob or a key switch.
+  - It is the only part on the front, so it is soldered by hand and left out of the factory's placement list. That keeps the assembly one-sided.
+  - VERIFY: height between PCB and plate there (the part is 1.4 mm high, and the 1 mm and 3.5 mm readings in section 8 do not agree), and what the
+    foam does over it.
 - **Charger control:** each cell has its own TP4056. Its pin 8 (CE) enables charging when high and stops it when low. (PART;
   datasheet copies give different threshold voltages, VERIFY for the exact part)
   - UMW datasheet: on above 1.3 V, off below 0.7 V. (SHEET)
@@ -393,10 +394,11 @@ last keys of the first and second row. It has 8 contacts; the photo gives 0.52 m
 face the right board edge; the ribbon goes in from the side of the cut-out. In the drawing's coordinates the outer ends of the 8 solder
 contacts lie at x = 363.5, y = 44.1 to 47.8 (about ±0.2 mm). Body about 5 x 7 mm (rough: it stands above the board, which shifts
 it in the photo). Which side of the ribbon the contacts touch cannot be seen for certain. (VERIFY)
-Conflict: our power switch SW3 (x 349.5 to 358.5, y 43.1 to 49.1) sits in the ribbon's way. The switch or the socket must move.
+The power switch SW3 was in the ribbon's way and moved to the arrow keys on 2026-12-27.
 
-**The function of each contact is unknown.** A wrong supply contact can destroy the screen module. The socket is not drawn
-until [measuring.md](measuring.md) part B is done.
+**The function of each contact is unknown.** A wrong supply contact can destroy the screen module. So J3 is only a reserved
+place: 8 contacts 0.5 mm apart where the stock socket has them, the metal tabs to ground, nothing else connected, no part chosen, until
+[measuring.md](measuring.md) part B is done. The pads fit a Hirose FH12-8S-0.5SH; the room is 7.5 x 9.8 mm.
 
 The main board has a rectangular cut-out between the first and second key rows of the right-hand block. It makes room for
 the screen module's small board (OWNER) and is copied at the same place.
@@ -481,7 +483,7 @@ All other parts: [parts.csv](../scripts/parts.csv).
 | Main board layout | `kicad/main-board`, made by `scripts/main_board_pcb.py` and `scripts/main_board_rest.py`: 90 keys, chip, power, radio and antenna, all parts on the underside, 4 layers, 18 flex cuts. `scripts/check_layout.py` (KiCad's check in groups, plus a geometry test of the filled areas): 0 errors, everything connected. One note is left: U7's holes are 0.3 mm instead of the library's size, on purpose. Power and radio were compared with the makers' datasheets and nine points corrected. **Placeholders until measured:** outline and cut-out (from photos), place of the power switch SW3 and of the cable socket J2 |
 | Receiver | `kicad/receiver`, made by `scripts/receiver_sch.py` and `scripts/receiver_pcb.py`. KiCad check of drawing and layout: 0 electrical errors, everything connected. Four notes are accepted: the USB-C socket's printed outline reaches the board edge, and its grounded shell pads sit beside the screw heads. No firmware and no case yet. Not ordered |
 | Main board firmware | `firmware/qmk/keyboards/openzoom/zoom_dyna_he`. Builds, and passes `tests/zoom_dyna_he/run.py`, a model wired from the drawing. USB only: no radio, screen or battery yet. Never run on hardware |
-| Not drawn | screen socket, knob contacts, bottom lights, 3 indicator lights |
+| Not drawn | wires of the screen socket (its place is there), knob contacts, bottom lights, 3 indicator lights |
 
 **KiCad or EasyEDA:** stays in KiCad. The boards are made and checked by scripts that need KiCad 10; EasyEDA's guide only names import from KiCad 5.
 The gain would be one $10 coupon a month.
@@ -561,5 +563,5 @@ from the portrait of the screen theme and placed by `scripts/piri.py`. `scripts/
 | 5 | Outline and screw holes of the stock USB-C board | final USB-C board |
 | 6 | Sensor option: answered, A | |
 | 6b | Magnet strength and direction of the Raptor HE | sensor version |
-| 7 | Plate gap, and room for the power switch at the knob | power switch position |
+| 7 | Plate gap right of the up arrow key, and the foam there | power switch height |
 | 8 | How the corner lights are wired | light chain |

@@ -123,6 +123,16 @@ def main():
     b += [rect(0.55, 0.7, "F.Fab", 0.1), rect(0.8, 1.27, "F.CrtYd", 0.05),
           '\t(fp_circle (center -0.75 -0.95) (end -0.65 -0.95) (stroke (width 0.12) (type solid)) (fill solid) (layer "F.SilkS"))']
     footprint(name, "TI X2SON-4 DMR0004A with long pads for a soldering iron", "smd", b)
+    # Place kept free for the screen's ribbon socket: 8 contacts, 0.5 mm apart. Pads of a common part of that size (Hirose FH12-8S-0.5SH), so that
+    # a real one fits, but which part it will be is open until the ribbon is measured (docs/measuring.md B). The outline has 0.1 mm to spare.
+    b = [fp_text("Reference", "REF**", -4, "F.SilkS"), fp_text("Value", name := "Screen_Ribbon_1x08_P0.5mm_Reserved", 6, "F.Fab")]
+    for n in range(8):
+        b.append('\t(pad "%d" smd rect (at %s -1.85) (size 0.3 1.3) (layers "F.Cu" "F.Mask" "F.Paste"))' % (n + 1, n * 0.5 - 1.75))
+    for x in (-3.65, 3.65):
+        b.append('\t(pad "MP" smd rect (at %s 1.4) (size 1.8 2.2) (layers "F.Cu" "F.Mask" "F.Paste"))' % x)
+    for x, y0, y1, layer, w in ((3.55, -1.2, 4.4, "F.Fab", 0.1), (4.9, -2.75, 4.65, "F.CrtYd", 0.05)):
+        b.append('\t(fp_rect (start %s %s) (end %s %s) (stroke (width %s) (type solid)) (fill no) (layer "%s"))' % (-x, y0, x, y1, w, layer))
+    footprint(name, "Place for the 8-contact ribbon socket of the screen; the ribbon goes in at the side away from the contacts", "smd", b)
     # Key: hot-swap socket CPG151101S11 for MX switches with 3 or 5 pins, and room for magnetic switches in the same holes.
     # Socket size and pads: marbastlib (CERN-OHL-P-2.0). Side holes 1.75 mm also fit Gateron's 1.70 +-0.05 mm for magnetic switches.
     # Drawn as seen from the socket side; it goes on the underside of the board.

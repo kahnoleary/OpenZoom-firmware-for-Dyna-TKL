@@ -31,8 +31,10 @@ PARTS = {
     "U5": (280.6, 46.6, 0), "C41": (280.0, 42.7, 0), "R81": (283.2, 42.7, 0), "C42": (286.6, 44.5, 0), "R43": (286.6, 46.2, 0), "Q1": (286.7, 48.6, 0),
     "R41": (279.0, 50.1, 0), "R44": (283.0, 50.1, 0), "U6": (292.7, 46.6, 0), "C43": (291.8, 42.7, 0), "R82": (295.0, 42.7, 0), "C44": (298.3, 45.0, 0),
     "R42": (291.2, 50.1, 0), "R45": (294.6, 50.1, 0),
-    # power switch: placeholder until the knob opening is measured
-    "SW3": (354.0, 46.2, 0),
+    # power switch: on the front, right of the up arrow key. The only part there; soldered by hand
+    "SW3": (356.4, 112.6, 90, False),
+    # screen ribbon: place only. The contacts end where those of the stock socket do; the ribbon comes from the cut-out on the left
+    "J3": (361.0, 46.25, 90),
     # radio
     "U11": (95.4, 130.9, 0), "Y2": (101.0, 128.9, 90), "L3": (91.4, 131.9, 270), "C59": (91.4, 134.7, 0), "C60": (98.1, 134.6, 270),
     "C61": (99.2, 131.6, 0), "C62": (91.4, 127.9, 180), "C63": (91.4, 129.0, 180), "C64": (97.0, 134.6, 270), "C65": (95.9, 134.6, 270),

@@ -33,7 +33,7 @@ These need the owner's measurements. Until then the shape is a drawing from phot
 - [ ] Screen cut-out and what the 8 pins press on (A5, B)
 - [ ] Gap plate to PCB: switches need about 3.5 mm with a 1.5 mm plate, "about 1 mm" was reported (A6)
 - [ ] Free height under the PCB, above all at the cable socket (A7, D4)
-- [ ] Knob pads and opening, then the place of power switch SW3 (D1, D3)
+- [ ] Knob pads (D1). Height under the plate at power switch SW3 (D3)
 - [ ] Corner lights (D5) and the 3 indicator lights
 
 ## 3. Before the main board is ordered

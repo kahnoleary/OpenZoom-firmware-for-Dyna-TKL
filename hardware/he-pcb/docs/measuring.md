@@ -49,6 +49,6 @@ Slipping with a probe on a powered board can short two contacts, so use thin pro
    (centre to centre) from the middle of the large hole, sideways and up/down.
    Then, with everything unplugged and the knob removed, find which pads beep to ground.
 2. Gap between the PCB and the plate, and the foam thickness in it.
-3. The plate opening around the knob: width and height, and how far each edge is from the middle of the large hole. The power switch has to fit in it.
+3. Right of the up arrow key: the height between the PCB and the plate, and the thickness of the foam there. The power switch, 1.4 mm high, sits there on the front.
 4. Free height under the PCB in the strip between the F row and the number row. The new cable socket is about 4 mm high there.
 5. One corner light board: size, thickness, how far it hangs below the PCB, and a close-up of its solder pads.
