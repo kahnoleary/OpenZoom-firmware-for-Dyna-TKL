@@ -72,7 +72,7 @@ def load():
         if g["exe"] and g["exe"] not in seen:
             seen.add(g["exe"])
             out.append(g)
-    return {"auto": d.get("auto", True) is not False, "find": d.get("find", True) is not False, "list": out,
+    return {"auto": d.get("auto", False) is True, "find": d.get("find", True) is not False, "list": out,
             "speed": bool(d.get("speed")), "fast": clean_number("fast", d.get("fast", SPEED_DEFAULT["fast"]))}
 
 

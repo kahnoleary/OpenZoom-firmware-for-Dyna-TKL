@@ -16,6 +16,7 @@ class Rig:
     def __init__(self, listed=("c:\\stuff\\odd\\thing.exe",)):
         self.via, self.front = FakeVia(), "c:\\windows\\explorer.exe"
         self.e = G.Engine(lambda: self.via, foreground=lambda: self.front, finder=G.Finder(lambda: set(listed)))
+        self.e.cfg["auto"] = True                                    # off by default
 
     def sent(self, front=None):
         if front is not None:

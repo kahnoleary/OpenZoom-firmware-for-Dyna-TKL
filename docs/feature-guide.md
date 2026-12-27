@@ -299,7 +299,7 @@ Below the list:
 
 ### Your games
 
-**Game mode** stops keys from doing something by accident while you play. It comes on by itself when a game is in front and the app runs, or with Fn+G. Each part has its own switch, all are on by default:
+**Game mode** stops keys from doing something by accident while you play. You switch it on and off with Fn+G. If you want it by itself, switch on *On by itself when a game is in front* (default off); the settings per game below need that switch too, and the app has to run. Each part of game mode has its own switch, all are on by default:
 
 - **The Windows key does nothing.**
 - **Combos and tap dance pause.** Tap dance keys send their single-tap key at once.

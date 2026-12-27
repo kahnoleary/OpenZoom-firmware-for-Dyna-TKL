@@ -40,7 +40,7 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **Uploads are much faster**, and an update of the screen sends only what is new.
 
 ### Keyboard
-- **Game mode**, SOCD per game, and **smooth steering** with your keys as an Xbox controller (steering is **not tested in real use**: nobody has driven in a game with it yet).
+- **Game mode** with Fn+G (by itself in games only if you switch that on), SOCD per game, and **smooth steering** with your keys as an Xbox controller (steering is **not tested in real use**: nobody has driven in a game with it yet).
 - **Battery log** with a graph and the time left. **Switch health** shows worn switches and filters keys that type double.
 - **Cat mode**, two jobs on one key (**not tested in real use**: not tried with fast typing), macros with blanks, and *Save what you just typed*.
 - **Changed:** the screen is worked with Fn + knob. Ctrl + knob is Ctrl + volume again.
