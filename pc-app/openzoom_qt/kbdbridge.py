@@ -1,5 +1,6 @@
 """Keyboard pages backend for the GPU interface: one persistent VIA connection (the classic app's via.py, unchanged), every device call on
 one worker thread, results back as signals. Lighting, lighting per layer, keymap and the keyboard's own settings live here."""
+from openzoom_app import applog
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -275,6 +276,7 @@ class KeyboardBridge(QObject):
         self.perkeyAttach()
 
     def _set_state(self, ok, text):
+        applog.write("keyboard", ("connected%s: " % (" over Bluetooth" if self.overRadio else " by cable") if ok else "not connected: ") + str(text))
         self._connected, self._info = ok, text
         self.connectionChanged.emit()
 

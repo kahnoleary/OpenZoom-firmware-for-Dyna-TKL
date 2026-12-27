@@ -1,5 +1,6 @@
 """GIF upload page backend for the GPU interface: same loading, framing, compression and upload code as the tkinter app
 (imaging, oza, protocol, ble); no widgets. Frames reach QML through an image provider."""
+from openzoom_app import applog
 import asyncio
 import os
 import threading
@@ -261,5 +262,6 @@ class GifBridge(QObject):
         self._busy = False
         self._uploader = None
         self.busyChanged.emit()
+        applog.write("picture", msg if ok else "NOT sent: %s\n%s" % (msg, "\n".join(self._log_lines[-15:])))
         self.status.emit(msg)
         self.finished.emit(ok, msg)

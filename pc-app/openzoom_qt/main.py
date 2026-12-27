@@ -64,10 +64,16 @@ def main(argv=None):
         from openzoom_app import tray as _tray
         if not _tray.acquire_single_instance():      # another copy runs: it was asked to show its window
             return 0
+    from openzoom_app import applog
+    applog.start()
     from .backend import Backend
     here = os.path.dirname(os.path.abspath(__file__))
     engine = QQmlApplicationEngine()
-    engine.warnings.connect(lambda ws: [print("QML:", w.toString(), flush=True) for w in ws])
+    def qml_says(ws):
+        for w in ws:
+            print("QML:", w.toString(), flush=True)
+            applog.write("window", w.toString())
+    engine.warnings.connect(qml_says)
     engine.addImportPath(os.path.join(here, "qml"))
     backend = Backend()
     engine.rootContext().setContextProperty("backend", backend)
@@ -108,6 +114,7 @@ def main(argv=None):
     app.aboutToQuit.connect(nav.keep)
     engine.load(QUrl.fromLocalFile(os.path.join(here, "qml", "bench", "Bench.qml")))
     if not engine.rootObjects():
+        applog.write("ERROR", "the window could not be loaded")
         return 1
     win = engine.rootObjects()[0]
     shell.attach(win)
@@ -118,7 +125,9 @@ def main(argv=None):
         if "t" not in first:
             first["t"] = time.perf_counter() - T0
             api = win.rendererInterface().graphicsApi()
-            print("first frame after %.0f ms; graphics API: %s" % (first["t"] * 1000, api.name if hasattr(api, "name") else api), flush=True)
+            says = "first frame after %.0f ms; graphics API: %s" % (first["t"] * 1000, api.name if hasattr(api, "name") else api)
+            print(says, flush=True)
+            applog.write("app", says)
     win.frameSwapped.connect(frame)
     shot = os.environ.get("OZ_QT_SHOT")
     if shot:
@@ -160,6 +169,7 @@ def main(argv=None):
     app.aboutToQuit.connect(themeb.shutdown)
     app.aboutToQuit.connect(kbdb.shutdown)
     code = app.exec()
+    applog.write("app", "quit")
     from openzoom_app import tray as _tray2
     _tray2.release_single_instance()
     del win

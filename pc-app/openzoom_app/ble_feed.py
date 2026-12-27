@@ -4,6 +4,7 @@
 One authenticated link on a thread of its own, shared by the live feed, the spectrum and theme uploads. It takes the
 same A5 frames as the cable senders. What the radio does not accept (album cover, PC pages, brightness, timers) is
 left out. State is sent only when it changed; weather at most once an hour."""
+from . import applog
 import asyncio
 import concurrent.futures
 import os
@@ -56,6 +57,7 @@ def split_values(payload: bytes):
 
 def _note(text: str, name: str = "bluetooth.log"):
     """Why a link had trouble: a short log beside the settings (no payloads, no key)."""
+    applog.write("bluetooth" if name == "bluetooth.log" else "screen", text[:300])
     try:
         p = os.path.join(os.path.dirname(settings.path()), name)
         os.makedirs(os.path.dirname(p), exist_ok=True)

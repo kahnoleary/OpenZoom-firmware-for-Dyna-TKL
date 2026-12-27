@@ -25,6 +25,7 @@ A new app window built around your keyboard, a new look and menu on the screen, 
 - **All rare pages in one menu**, Preferences: connection, battery, switch health, updates, backup and recovery, and below them the app's own.
 - **The screen update asks for the top half of the keyboard in a large box with a countdown** when it has to come off. It was a small line that was easy to miss.
 - **The three lights above the arrow keys move on the keyboard as they do in the app** while it connects and saves (needs the keyboard firmware 1.1) **[HW]**.
+- **A log file** for problems: Preferences > Logs and about, *Open log*. Never what you type, and no notification texts.
 - **A complete settings backup** in one file; the app also makes one by itself before every keyboard update.
 
 ### Screen

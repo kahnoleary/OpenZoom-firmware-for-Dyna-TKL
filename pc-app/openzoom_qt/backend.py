@@ -353,6 +353,15 @@ class Backend(QObject):
         elif key in ("ui_font", "font_size"):
             self.fontChanged.emit()
 
+    @Slot(bool)
+    def openLog(self, folder):
+        """The log file in the PC's own text program, or its folder."""
+        import os
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from openzoom_app import applog
+        QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(applog.path()) if folder else applog.path()))
+
     @Slot()
     def resetSettings(self):
         settings.reset_prefs()

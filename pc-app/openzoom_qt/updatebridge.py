@@ -4,6 +4,7 @@ screenflash_dialog.py): nothing is downloaded before a first yes, nothing is fla
 (the panel asks with a held button), the screen session is always ended (screenflash.flash does it in a finally) and the keyboard
 handle is always closed (hid_guard). Each step is a stage that the panel shows; the work runs on its own thread and answers by signal.
 No tkinter here."""
+from openzoom_app import applog
 import os
 import re
 import sys
@@ -76,7 +77,10 @@ class UpdateBridge(QObject):
         return t
 
     def _set(self, card, **kv):
-        (self._kb if card == "kb" else self._sc).update(kv)
+        now = self._kb if card == "kb" else self._sc
+        if "stage" in kv and kv["stage"] != now.get("stage"):
+            applog.write("update", "%s: %s %s" % ("keyboard" if card == "kb" else "screen", kv["stage"], kv.get("text") or ""))
+        now.update(kv)
         self.changed.emit()
 
     def _set_busy(self, v):

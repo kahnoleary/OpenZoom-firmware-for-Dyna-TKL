@@ -1,5 +1,6 @@
 """Theme page backend for the GPU interface: the same options, rendering and upload code as the tkinter Theme tab
 (screentheme, oza), none of its widgets. The preview picture is served to QML by an image provider."""
+from openzoom_app import applog
 import threading
 import time
 from pathlib import Path
@@ -613,6 +614,7 @@ class ThemeBridge(QObject):
         if not ok:
             from openzoom_app import ble_feed
             ble_feed._note("theme: " + text, "screen.log")
+        applog.write("theme", ("sent: " if ok else "NOT sent: ") + text)
         self._busy = False
         self._msg = text
         self.busyChanged.emit()

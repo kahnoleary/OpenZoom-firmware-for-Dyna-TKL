@@ -418,7 +418,7 @@ All steps: [flashing and recovery](flashing.md).
 | Connect by itself | on | |
 | Save changes by itself | off | No bar at the bottom |
 
-**Logs and about** has the version, a log of the last picture you sent, and **Hold to reset** for the settings of the app; the keyboard is not touched. Nothing leaves your computer except the weather lookup and the look for updates.
+**Logs and about** has the version, **Open log** for the log file (start, connections, uploads, updates, games by program name, errors; never what you type or notification texts), a log of the last picture you sent, and **Hold to reset** for the settings of the app; the keyboard is not touched. Nothing leaves your computer except the weather lookup and the look for updates.
 
 ## 8. When something is not right
 

@@ -3,6 +3,7 @@
 
 The user's own list comes first. For everything else two hints are used, both on this PC only: the list of games Windows keeps for
 its Game Bar, and the folders of the game shops. The keyboard keeps the choice in RAM (zd_game.c), nothing is written to its memory."""
+from . import applog
 import ntpath
 import os
 import time
@@ -188,7 +189,9 @@ class Engine:
                 via.steer_set(setup, game=True)
             if want != self.applied:
                 via.game_set(*want)
-        except Exception:
+                applog.write("games", "game mode %s, steering %s (%s in front%s)" % ("on" if want[0] else "off", "on" if want[2] else "off", self.current or "nothing", ", found by itself" if self.found else ""))
+        except Exception as e:
+            applog.write("games", "the keyboard did not take the game mode: %r" % (e,))
             self.applied = None
             return False
         self.applied, self.applied_set = want, setup
