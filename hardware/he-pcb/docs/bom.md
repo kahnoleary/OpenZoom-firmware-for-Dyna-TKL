@@ -30,7 +30,7 @@ Made by `scripts/make_bom.py` from the four drawings and `scripts/parts.csv`. Do
 | SN74AHCT1G125DBVR | C7484 | 1 | 0 | 1 | 0 | U2 | Pins: SHEET, direction seen in the preview (Standard assembly quote) |
 | AT32F405RCT7-7 | C19674180 | 1 | 0 | 1 | 0 | U1 | Pins: SHEET, direction seen in the preview. **VERIFY stock** just before ordering: only 76 seen. The boards are useless without it |
 | CH585F QFN-32 | C42381475 | 1 | 0 | 0 | 1 | U11 | Pins and middle pad: SHEET. **VERIFY** direction, the update over the slow USB pins, and the radio test with two receivers before the main board is ordered |
-| MSK12C02 slide switch | C431540 | 1 | 0 | 0 | 0 | SW3 | **VERIFY** drawing against the datasheet. Its place depends on the knob opening (measuring.md D3) |
+| MSK12C02 slide switch | C431540 | 1 | 0 | 0 | 0 | SW3 | **VERIFY** drawing against the datasheet. On the front, soldered by hand. Height under the plate: measuring.md D3 |
 | SM14B-GHS-TB(LF)(SN) | C265343 | 1 | 1 | 0 | 0 | J2 | **VERIFY** drawing, direction, and free height under the PCB (measuring.md D4) |
 | TPS61023DRLR | C919459 | 1 | 0 | 0 | 0 | U10 | Pins: SHEET. **VERIFY** direction |
 | TPS63000DRCR | C24966 | 1 | 0 | 0 | 0 | U7 | Pins: SHEET. **VERIFY** direction, and the 0.3 mm holes in its middle pad with the factory |

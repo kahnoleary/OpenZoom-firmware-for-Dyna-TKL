@@ -21,7 +21,7 @@ CHECK = {
     "TPS61023DRLR": "Pins: SHEET. **VERIFY** direction",
     "CH585F": "Pins and middle pad: SHEET. **VERIFY** direction, the update over the slow USB pins, and the radio test with two receivers before the main board is ordered",
     "2N7002": "**VERIFY** pins against the maker's datasheet, and direction",
-    "MSK12C02": "**VERIFY** drawing against the datasheet. Its place depends on the knob opening (measuring.md D3)",
+    "MSK12C02": "**VERIFY** drawing against the datasheet. On the front, soldered by hand. Height under the plate: measuring.md D3",
     "SM14B-GHS-TB": "**VERIFY** drawing, direction, and free height under the PCB (measuring.md D4)",
     "XY-S2B-PH-SM4-TB": "**Placeholder**: battery plug type and polarity unknown (measuring.md C)",
     "TYPE-C-31-M-12": "Pins: SHEET, direction seen", "TS-1187A": "Pins: SHEET, direction seen",

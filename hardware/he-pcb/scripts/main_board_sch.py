@@ -1,5 +1,5 @@
 """Full keyboard, option A. Drawn: sensors, multiplexers, main chip, key lights, power, radio, USB cable.
-Not drawn: screen socket, knob contacts and bottom lights. Their wiring has to be measured first (docs/measuring.md)."""
+Not drawn: knob contacts and bottom lights; the screen socket has its place but no wires. Their wiring has to be measured first (docs/measuring.md)."""
 import os
 import keys
 import kisch
@@ -11,7 +11,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kicad", "m
 KEYS = keys.assign(keys.load())
 GROUP_PINS = ["PB0", "PB1", "PB2", "PB5", "PB9", "PB10", "PB12", "PB13"]  # one port, so one write switches groups
 root = Sheet("main-board", "OpenZoom HE keyboard for the Zoom TKL Dyna", "A3")
-root.text(20, 20, "Draft. Not drawn: screen socket, knob contacts, bottom lights. Their wiring has to be measured first.", 3)
+root.text(20, 20, "Draft. Screen socket not connected yet; not drawn: knob contacts, bottom lights. Their wiring has to be measured first.", 3)
 sheets = [root]
 
 
@@ -187,6 +187,11 @@ res("750k", 440, 225, "VLED", "FB_LED")
 res("100k", 440, 250, "FB_LED", note="0.595 V x 8.5 = 5.06 V")
 cap("22uF", 465, 225, "VLED")
 cap("22uF", 485, 225, "VLED")
+
+# --- screen socket: only its place. A wrong supply contact can destroy the screen module, so no contact is connected (only the metal tabs, to ground) until docs/measuring.md B is done
+next(x for x in sheets if x.name == "mcu").part("Connector_Generic_MountingPin:Conn_01x08_MountingPin", "J3", "SCREEN", 350, 200,
+    {**{str(i): NC for i in range(1, 9)}, "MP": "GND"}, "openzoom_he:Screen_Ribbon_1x08_P0.5mm_Reserved", dnp=True,
+    note="Place only, not connected: contacts unknown", ref_at=(350, 184), val_at=(350, 216))
 
 # --- USB cable ----------------------------------------------------------------------------------------------------------------
 s = add("usb", "Cable to the USB-C board", "A4", 130, 110)

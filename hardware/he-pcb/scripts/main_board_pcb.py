@@ -1,5 +1,5 @@
 """Main board layout. 90 keys with sensor, socket and light, the 12 multiplexers and stabiliser holes; chip, power and radio come from
-main_board_rest.py. Not in the drawing yet: screen socket, knob contacts, bottom lights. Coordinates are the top view in mm; the top left corner of the key grid is at (20, 20). All parts sit on the underside.
+main_board_rest.py. Not in the drawing yet: knob contacts, bottom lights; the screen socket has no wires. Coordinates are the top view in mm; the top left corner of the key grid is at (20, 20). All parts sit on the underside, except the power switch.
 Usage: main_board_pcb.py ROUTER_EXE [seconds]     (0 seconds: place only)
 
 DRAFT: the shape (outline.py) is read from the owner's photos, about +-0.2 mm. A caliper has to confirm it, docs/measuring.md."""
@@ -62,7 +62,7 @@ def placement():
         if m % 2 == 0:
             p["R%d" % (21 + m // 2)] = (x + 3.7, y - 1.5, 90)
     p.update(rest.PARTS)
-    return {k: (*v, True) for k, v in p.items()}
+    return {k: v if len(v) == 4 else (*v, True) for k, v in p.items()}
 
 
 def supply():
