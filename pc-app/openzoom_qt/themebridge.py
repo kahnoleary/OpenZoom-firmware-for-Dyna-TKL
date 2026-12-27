@@ -93,7 +93,7 @@ class ThemeBridge(QObject):
     # ---- options
     @Slot(str, result="QVariant")
     def get(self, key):
-        if key in private_themes.LOOK and self._preset.startswith(private_themes.PREFIX):   # an imported theme: yours, or its own
+        if key in private_themes.LOOK and self._preset.startswith(private_themes.PREFIXES):   # an imported theme: yours, or its own
             changed = self.o["x_look"].get(self._preset, {})
             if key in changed:
                 return changed[key]
@@ -102,7 +102,7 @@ class ThemeBridge(QObject):
             except T.ThemeError:
                 was = None
             return self.o.get(key) if was is None else was
-        if key in private_themes.SWITCHES and self._preset.startswith(private_themes.PREFIX) and key not in self.o["x_items"]:
+        if key in private_themes.SWITCHES and self._preset.startswith(private_themes.PREFIXES) and key not in self.o["x_items"]:
             try:
                 return self._mine_value(key, private_themes.has)      # an imported theme: what it holds
             except T.ThemeError:
@@ -116,7 +116,7 @@ class ThemeBridge(QObject):
         (about 90 rows), and reading and checking the file each time made editing such a theme slow. Raises T.ThemeError."""
         name = self._preset
         try:
-            st = (private_themes.folder() / (name[len(private_themes.PREFIX):] + ".ozt")).stat()
+            st = private_themes.path_of(name).stat()
             sig = (name, st.st_mtime_ns, st.st_size)
         except (OSError, ValueError):
             sig = None
@@ -162,7 +162,7 @@ class ThemeBridge(QObject):
                 int(value[1:], 16)
             except ValueError:
                 return
-        mine = self._preset.startswith(private_themes.PREFIX)
+        mine = self._preset.startswith(private_themes.PREFIXES)
         milled = self._preset == MILLED
         beside = key in ("live_feed", "feed_host") or key.startswith(("bp_", "x_", "toast_", "sp_", "np_", "nt_", "sys_"))   # not the file's own look
         if milled and not beside:
@@ -206,7 +206,7 @@ class ThemeBridge(QObject):
 
     @Property(bool, notify=optionsChanged)
     def hasThemeChanges(self):
-        return self._preset.startswith(private_themes.PREFIX) and bool(self.o["x_look"].get(self._preset))
+        return self._preset.startswith(private_themes.PREFIXES) and bool(self.o["x_look"].get(self._preset))
 
     @Slot()
     def undoThemeChanges(self):
@@ -221,7 +221,7 @@ class ThemeBridge(QObject):
 
     @Slot(str)
     def applyPreset(self, name):
-        if name == MILLED or name.startswith(private_themes.PREFIX):     # a finished theme file of the user's own: shown and sent as it is
+        if name == MILLED or name.startswith(private_themes.PREFIXES):     # a finished theme file of the user's own: shown and sent as it is
             self._preset = self.o["x_theme"] = name
             self.optionsChanged.emit()
             self._timer.start()
@@ -504,7 +504,7 @@ class ThemeBridge(QObject):
     @Slot()
     def refresh(self):
         try:
-            if self._preset.startswith(private_themes.PREFIX):
+            if self._preset.startswith(private_themes.PREFIXES):
                 img = private_themes.restyle(self._mine_img(), self.o["x_look"].get(self._preset, {}), self.o)
                 img = T.with_system_colours(private_themes.with_items(img, self.o["x_items"]), self.o)
             else:

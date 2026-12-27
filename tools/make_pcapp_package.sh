@@ -32,6 +32,21 @@ fi
 cp -r "$DIST" "$STAGE"
 [ -z "$SIGNED_EXE" ] || cp "$SIGNED_EXE" "$STAGE/OpenZoomTKLToolbox.exe"
 cp -r "$ROOT/licenses" "$STAGE/licenses"
+# The themes that come with the app. They are not in git (tens of MB of films): taken from the themes zip of the release, if it is here.
+THEMES="${THEMES:-$OUT/OpenZoom-themes-$VER.zip}"
+if [ -f "$THEMES" ]; then
+  "$PYTHON" - "$(cygpath -w "$THEMES")" "$(cygpath -w "$STAGE/_internal/themes")" <<'PY'
+import os, sys, zipfile
+os.makedirs(sys.argv[2], exist_ok=True)
+with zipfile.ZipFile(sys.argv[1]) as z:
+    n = [i for i in z.namelist() if i.endswith(".ozt")]
+    for i in n:
+        open(os.path.join(sys.argv[2], os.path.basename(i)), "wb").write(z.read(i))
+print("themes in the app: %d" % len(n))
+PY
+else
+  echo "note: no themes zip ($THEMES): the app is packed without themes"
+fi
 cp "$ROOT/LICENSE" "$STAGE/LICENSE-OpenZoom-GPL-3.0.txt"
 cp "$ROOT/DISCLAIMER.md" "$STAGE/DISCLAIMER.txt"
 cp "$ROOT/THIRD_PARTY.md" "$STAGE/THIRD_PARTY.txt"

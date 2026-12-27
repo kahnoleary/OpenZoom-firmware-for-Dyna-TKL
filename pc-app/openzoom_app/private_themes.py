@@ -2,29 +2,46 @@
 folder "OpenZoom themes" in the user's home folder appears in the app's list of presets as "My: <file name>". Only
 data is read from there, never code. Such a file is also what people share: import copies one into the folder."""
 import struct
+import sys
 from pathlib import Path
 
 from . import screentheme as T
 
 PREFIX = "My: "
+EXTRA = "Included: "                  # the themes that come with the app download, in its folder "themes"
+PREFIXES = (PREFIX, EXTRA)            # a preset name that starts with one of these is a finished theme file
 
 
 def folder() -> Path:
     return Path.home() / "OpenZoom themes"
 
 
+def included() -> Path:
+    root = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+    return root / "themes"
+
+
 def names() -> list:
-    try:
-        return [PREFIX + p.stem for p in sorted(folder().glob("*.ozt"))]
-    except OSError:
-        return []
+    out = []
+    for prefix, d in ((PREFIX, folder()), (EXTRA, included())):
+        try:
+            out += [prefix + p.stem for p in sorted(d.glob("*.ozt"))]
+        except OSError:
+            pass
+    return out
+
+
+def path_of(name: str) -> Path:
+    """The file of a name from names()."""
+    d, prefix = (included(), EXTRA) if name.startswith(EXTRA) else (folder(), PREFIX)
+    return d / (name[len(prefix):] + ".ozt")
 
 
 def load(name: str) -> bytes:
     """The theme file of a name from names(), checked. Raises T.ThemeError."""
     if name not in names():
         raise T.ThemeError("The theme file is not there any more.")
-    return read(folder() / (name[len(PREFIX):] + ".ozt"))
+    return read(path_of(name))
 
 
 def read(path) -> bytes:
