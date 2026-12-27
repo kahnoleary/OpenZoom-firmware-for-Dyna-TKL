@@ -68,6 +68,19 @@ def test_random_changes(made):
     assert all(o.strip() == "0 pixels wrong, 0 faces dropped" for o in out), out
 
 
+def test_a_shorter_film_takes_the_place_of_a_longer_one(made, tmp_path):
+    """It begins at its first picture, though it lies at the same address as the one before (it kept the number of the old one's picture until 2026-12-26)."""
+    host, d, scene = made
+    long, short = theme(scene, 40), theme(scene, 3)
+    long += bytes(max(0, len(short) - len(long)))
+    (tmp_path / "long").write_bytes(long), (tmp_path / "short").write_bytes(short)
+    out = []
+    for first, steps in (("short", 0), ("long", 30)):
+        subprocess.run([host, "swap", str(tmp_path / first), str(tmp_path / "short"), str(steps), str(tmp_path / "out")], check=True)
+        out.append((tmp_path / "out").read_bytes())
+    assert out[0] == out[1] and len(out[0]) == 9 * 2 * W * H
+
+
 def test_damage(made):
     host, d, _ = made
     for n in ("still", "film"):

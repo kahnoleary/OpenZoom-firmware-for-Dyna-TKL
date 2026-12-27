@@ -4,6 +4,7 @@ import math
 import os
 import random
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -75,6 +76,36 @@ def test_firmware_plays_the_same(made):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_every_picture_ends_its_stream(made, tmp_path):
+    """Also one that changes the whole display: its stream stayed open, and the screen answered nothing any more (2026-12-27)."""
+    d, _, host, run = made
+    (tmp_path / "in.rgb").write_bytes(b"".join(bytes(v for y in range(H) for x in range(W) for v in ((x + 60 * i) % 256, (y * 2 + 90 * i) % 256, 60 * i)) for i in range(4)))
+    assert run(d / "pack.exe", tmp_path / "in.rgb", tmp_path / "all.ozf", 30, 100).returncode == 0
+    (tmp_path / "all.ozt").write_bytes(T.Theme(widgets=[T.Widget(T.T_BACKDROP, flags=T.B_FILM, pic=(tmp_path / "all.ozf").read_bytes())]).build())
+    r = run(host, tmp_path / "all.ozt")
+    assert r.returncode == 0, r.stdout
+
+
+def test_the_way_back_to_the_first_picture_is_no_heavier(made, tmp_path):
+    """The closing picture used to repair every small difference at once, on all 80 strips: one late step each round (2026-12-27)."""
+    d, _, _, run = made
+    n = 48
+    ground = [((x * 7 + y * 3) % 97 + 60, (x * y) % 61 + 40, (x + y * 5) % 83 + 50) for y in range(H) for x in range(W)]
+    def one(i):
+        at = 40 + 2 * (i if i < n // 2 else n - i)
+        return bytes(v for y in range(H) for x in range(W) for v in ((255, 220, 30) if at <= x < at + 30 and 60 <= y < 90 else ground[y * W + x]))
+    (tmp_path / "in.rgb").write_bytes(b"".join(one(i) for i in range(n)))
+    assert run(d / "pack.exe", tmp_path / "in.rgb", tmp_path / "c.ozf", 60, 100).returncode == 0
+    data = (tmp_path / "c.ozf").read_bytes()
+    table = struct.unpack_from("<I", data, 24)[0]
+    places = struct.unpack_from("<%dI" % (n + 2), data, table)
+    strips = [bin(int.from_bytes(data[p:p + 10], "little")).count("1") for p in places[:n + 1]]
+    assert strips[0] == 80 and max(strips[1:]) <= 25, strips
+    p = film.Player(data)
+    first = p.seek(0).px.tobytes()
+    assert p.seek(n - 1).px.tobytes() != first and p.seek(0).px.tobytes() == first
+
+
 def test_damaged_films_do_no_harm(made):
     d, data, host, run = made
     r = run(host, d / "a.ozt", "--damage", 60)
@@ -89,6 +120,22 @@ def test_damaged_films_do_no_harm(made):
                 film.Player(bytes(b)).seek(N - 1)
             except (IndexError, film.struct.error):
                 pass                              # the preview may give up
+
+
+def test_a_shorter_film_takes_the_place_of_a_longer_one(made, tmp_path):
+    """It begins at its first picture, though it lies at the same address as the one before (it kept the number of the old one's picture until 2026-12-26)."""
+    d, data, host, run = made
+    pics = b"".join(scene(i) for i in range(3))
+    (tmp_path / "in.rgb").write_bytes(pics)
+    assert run(d / "pack.exe", tmp_path / "in.rgb", tmp_path / "b.ozf", 30, 100).returncode == 0
+    names = {"long": data, "short": (tmp_path / "b.ozf").read_bytes()}
+    for name, f in names.items():
+        (tmp_path / name).write_bytes(T.Theme(widgets=[T.Widget(T.T_BACKDROP, flags=T.B_FILM, pic=f)]).build())
+    out = []
+    for first, steps in (("short", 0), ("long", 12)):
+        assert run(host, tmp_path / first, "--then", tmp_path / "short", steps, tmp_path / "out").returncode == 0
+        out.append((tmp_path / "out").read_bytes())
+    assert out[0] == out[1] and len(out[0]) == 9 * 2 * W * H
 
 
 def test_header(made):

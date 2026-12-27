@@ -37,7 +37,7 @@ def ends(text):
     ("1:3 700:2 900:2 1100:2 1500:3", 3, 0),                        # down three times and select
     ("1:3 700:2 900:2 1500:4", 0, 0),                               # chosen, but then back
     ("1:3 700:2 1300:3", 1, 0),                                     # the picture page
-    ("1:3 700:1 900:1 1500:3", 0, 0),                               # it stops at the upper end
+    ("1:3 700:1 1500:3", 7, 0), ("1:3 700:1 900:2 1500:3", 0, 0),    # above the first page is the last, and below that the first again
     ("1:3 60:4", 0, 0),                                             # back while it opens
     ("1:3 700:2 900:2 1500:3 1540:3", 0, 2),                        # select again while it closes: open again
     ("1:2", 0, 2), ("1:1", 0, 2),                                   # the knob opens it too, on the page it is on

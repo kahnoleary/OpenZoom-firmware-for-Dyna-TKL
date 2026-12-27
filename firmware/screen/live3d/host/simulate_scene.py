@@ -79,7 +79,7 @@ s.call("th_use", AT, len(theme), limit=10**9)
 refresh, bad = next(k for k in y if k.startswith("fm_refresh")), 0
 for i in range(some + 1):
     strips[0] = 0
-    s.call(refresh, 0, 1, 16667, 0, limit=10**9)
+    s.call(refresh, 0, 1, 16633, 0, limit=10**9)     # the times of film_task.h: the compiler knows there are only two
     if i:  # the first one is not in the file
         far = min(sum(lcd[k:k + 2] != want[k:k + 2] for k in range(0, len(lcd), 2)) for want in (pics[j * len(lcd):(j + 1) * len(lcd)] for j in (i - 1, i)))  # its clock may be a step ahead
         bad += far

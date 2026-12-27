@@ -426,6 +426,12 @@ def flatten(corners, faces):
     return [p + (0, 0, 0) for p in index], [(f, n) for f, n, _ in out], [d for _, _, d in out]
 
 
+def fits(result, faces, painted=False):
+    """Is it small enough as it will be written? Flat faces share their corners there."""
+    corners, out = result[:2]
+    return len(out) <= faces and (len(corners) <= MAX_CORNERS or not painted and len((flatten(corners, out) or result)[0]) <= MAX_CORNERS)
+
+
 def write(corners, faces, convex, painted, pic):
     flat = None if painted else flatten(corners, faces)
     corners, faces, own = flat or (corners, faces, [])
@@ -461,7 +467,7 @@ def convert(path, look="brass", paint=None, faces=MAX_FACES, crease=50.0, radius
         raise ModelError("the model reaches %.0f units from the point it turns about, 79 at most" % (far * k))
     full = list(normals([[(mul(sub(q, mid), k), uv, n) for q, uv, n in t] for t in tri], math.cos(math.radians(crease))))
     result = build(full, paint) if len(full) <= 4 * MAX_FACES else None
-    if not result or len(result[1]) > faces or len(result[0]) > MAX_CORNERS:
+    if not result or not fits(result, faces, paint):
         if paint:
             raise ModelError("a model with a picture on it can have %d faces and %d corners, this one has %d triangles: make it simpler first" % (faces, MAX_CORNERS, len(full)))
         if len(full) > 200000:
@@ -480,11 +486,14 @@ def convert(path, look="brass", paint=None, faces=MAX_FACES, crease=50.0, radius
                     given[i[-1]].append(n)
             if len(set(i)) == 3:
                 t3.append(i)
-        want = min(len(t3), 2 * faces)
+        want, angular = min(len(t3), 2 * faces), all(dot(t[0][2], t[k][2]) > .9999 for t in full for k in (1, 2))
         while True:
             p, left, own = simplify(places, t3, want)
-            result = build(carry(p, left, own, places, given), None)
-            if len(result[1]) <= faces and len(result[0]) <= MAX_CORNERS:
+            some = carry(p, left, own, places, given)
+            if angular:                                       # it stays so: every face is flat
+                some = [[(q, uv, norm(cross(sub(t[1][0], t[0][0]), sub(t[2][0], t[0][0])))) for q, uv, _ in t] for t in some]
+            result = build(some, None)
+            if fits(result, faces):
                 break
             if want <= 8:
                 raise ModelError("this model cannot be made simple enough")

@@ -20,6 +20,7 @@
 #define FM_MAGIC 0x31465A4FUL // "OZF1"
 #define FM_ROW 172u
 #define FM_STRIPS 80u
+#define FM_NONE 255u // no strip sent yet
 #define FM_BLOCKS 43u
 #define FM_STRIP_WORDS 344u
 #define FM_SLOT 176u       // words a line has in FM_OVER
@@ -555,6 +556,14 @@ TH_CODE static void fm_all(void) { // the display shows something else
     }
 }
 
+// Another theme, perhaps at the same address: its film begins at the first picture. The number of the old one's may be beyond its end.
+TH_CODE static void fm_forget(void) {
+    fm.film = 0;
+#ifdef TH_SCENE
+    sc.b = 0;
+#endif
+}
+
 TH_CODE static void fm_open(const uint8_t *film) { // its picture is in the memory
     if (fm.film == film) {
         return;
@@ -580,7 +589,7 @@ TH_CODE static void fm_open(const uint8_t *film) { // its picture is in the memo
 // into a picture in the panel's order.
 FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint16_t *to) {
     const uint8_t *end = 0, *bits = 0, *p = 0;
-    uint32_t       frames = th_u16(fm.film + 12), pairs = 0, next = FM_STRIPS, turn = 0;
+    uint32_t       frames = th_u16(fm.film + 12), pairs = 0, next = FM_NONE, turn = 0;
     struct fm_live live;
     struct pa_show parts;
     uint32_t       ground = pa_gather(page, &parts);
@@ -637,7 +646,7 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
             continue;
         }
         FM_PACE(4u * s + 3u);
-        if (next == FM_STRIPS) {
+        if (next == FM_NONE) {
             FM_BEGIN();
         }
         if (next != s) {
@@ -648,7 +657,7 @@ FM_FAST static void fm_show(uint8_t page, uint32_t n, uint32_t t, volatile uint1
         turn ^= 1u;
         FM_POLL();
     }
-    if (next != FM_STRIPS || turn) {
+    if (next != FM_NONE) { // also after the last strip: an open stream keeps every message of the keyboard waiting
         FM_END();
     }
 }

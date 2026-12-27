@@ -128,6 +128,29 @@ def test_same_model_both_ways(models):
     assert abs(outward(m["big.obj"]) / (2 * math.pi ** 2 * 50 * 20 ** 2) - 1) < .1  # a tenth of the ring's true volume
 
 
+def boxes(n):
+    """n blocks side by side, each a little higher than the one before."""
+    v, f = [], []
+    for i in range(n):
+        k, h = len(v), 1 + .2 * i
+        v += [(2 * i + x, y * h, z) for x in (0, 1) for y in (0, 1) for z in (0, 2)]
+        f += [tuple(k + j for j in t) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)) for t in (q[:3], (q[0], q[2], q[3]))]
+    return v, f
+
+
+def test_flat_faces_share_corners(tmp_path):
+    """An angular model that fits is not made simpler, and one that is too large keeps as many faces as there is room for."""
+    head = {}
+    for name, model in (("ring", ring(15, 8)), ("fits", boxes(12)), ("large", boxes(24))):
+        (tmp_path / (name + ".obj")).write_text(obj(*model))
+        said = []
+        head[name] = mm.HEAD.unpack_from(mm.convert(str(tmp_path / (name + ".obj")), crease=.02, say=said.append))
+        assert any("simpler" in s for s in said) == (name == "large"), said
+    assert head["ring"][2:5] == (120, 120, 4)
+    assert head["fits"][2:4] == (96, 72) and head["fits"][4] & 4
+    assert head["large"][4] & 4 and head["large"][2] <= 128 and head["large"][3] > 60, head["large"]
+
+
 def test_bad_files(tmp_path):
     good = glb(*ring(6, 4), {})
     bad = {"a.obj": b"v 0 0 0\nf 1 2 3\n", "b.obj": b"", "c.obj": b"v 0 0 0\nv 0 0 0\nv 0 0 0\nf 1 2 3\n", "d.glb": b"glTF", "e.glb": good[:200], "f.glb": good.replace(b'"count": 24', b'"count": 99'),

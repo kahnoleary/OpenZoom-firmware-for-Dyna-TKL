@@ -21,7 +21,7 @@ static uint16_t still[ST * 4][H]; // what most of the film shows at each place, 
 static uint16_t buf[ST * 4][H]; // the picture as the screen has it
 static uint8_t  book[NC][16];
 static int      frames;
-static double   lam;
+static double   price; // of a byte
 static const int WT[3] = {3, 5, 2};
 
 static inline void rgb(uint16_t c, int *o) {
@@ -115,6 +115,7 @@ static void block_of(uint8_t (*im)[H][3], int s, int k, uint8_t o[16][3]) { for 
 static int against(const uint8_t s[16][3], uint16_t (*in)[H], int line, int y) { int e = 0; for (int l = 0; l < 4; l++) for (int i = 0; i < 4; i++) { int v[3]; rgb(in[line + l][y + i], v); e += dist(s[l * 4 + i], v); } return e; }
 
 static pair ring[NP]; static int ringn;
+static uint8_t exact[ST][BL]; // blocks that must come out as they are, whatever it costs
 static int frame_out(uint8_t (*im)[H][3], uint8_t (*was_im)[H][3], int intra) { // one picture against what the screen has; -> bytes
     size_t start = len;
     for (int i = 0; i < ST / 8; i++) byte(0);
@@ -138,10 +139,12 @@ static int frame_out(uint8_t (*im)[H][3], uint8_t (*was_im)[H][3], int intra) { 
         size_t head = 0; int type = -1, run = 0, vl = 0, vy = 0, any = 0; size_t strip = len;
         for (int k = 0; k < BL;) {
             double J[KINDS]; for (int q = 0; q < KINDS; q++) J[q] = 1e18;
+            const double lam = exact[s][k] ? 1e-4 : price;
 #define HEAD(t) ((type == (t) && run < LONG[t]) ? 0. : 1.)
             if (!intra) J[SKIP] = against(o[k], buf, s * 4, k * 4) + lam * HEAD(SKIP);
             int same = !intra && was_im; for (int l = 0; same && l < 4; l++) same = !memcmp(im[s * 4 + l][k * 4], was_im[s * 4 + l][k * 4], 12);
             if (same) J[SKIP] = J[SKIP] * .5 - 6 * lam; // nothing changed here: drawing it again, only a little better, costs the screen time
+            if (exact[s][k] && !intra && !against(o[k], buf, s * 4, k * 4)) J[SKIP] = -1e9; // right already: never draw it again, not even from the still
             J[STILL] = against(o[k], still, s * 4, k * 4) + lam * HEAD(STILL) - 1;
             int bl = 0, by = 0, stay = 0;
             if (!intra) {
@@ -158,7 +161,7 @@ static int frame_out(uint8_t (*im)[H][3], uint8_t (*was_im)[H][3], int intra) { 
             for (int p = 0; p < have; p++) { tab t; table(o[k], ring[p], &t); int f = raw_fit(&t, 0); if (f + lam * (5 + HEAD(OLDRAW)) < J[OLDRAW]) J[OLDRAW] = f + lam * (5 + HEAD(OLDRAW)), rb = p;
                 int q = tn < 12 ? tn++ : 12; if (q == 12) { if (f >= te[11]) continue; q = 11; } while (q && te[q - 1] > f) te[q] = te[q - 1], top[q] = top[q - 1], q--; te[q] = f; top[q] = p; }
             for (int q = 0; q < tn; q++) { tab t; int c = 0; table(o[k], ring[top[q]], &t); int f = code_fit(&t, &c); if (f + lam * (2 + HEAD(OLDCODE)) < J[OLDCODE]) J[OLDCODE] = f + lam * (2 + HEAD(OLDCODE)), cb = top[q], cc = c;
-                if (k + 1 < BL && k + 1 < BL) { tab u; int d = 0; table(o[k + 1], ring[top[q]], &u); int g = code_fit(&u, &d); double j = (f + g + lam * (3 + HEAD(OLDWIDE))) / 2; if (j < J[OLDWIDE]) J[OLDWIDE] = j, wb = top[q], wc[0] = c, wc[1] = d; } }
+                if (k + 1 < BL && exact[s][k] == exact[s][k + 1]) { tab u; int d = 0; table(o[k + 1], ring[top[q]], &u); int g = code_fit(&u, &d); double j = (f + g + lam * (3 + HEAD(OLDWIDE))) / 2; if (j < J[OLDWIDE]) J[OLDWIDE] = j, wb = top[q], wc[0] = c, wc[1] = d; } }
             int b = 0; for (int q = 1; q < KINDS; q++) if (J[q] < J[b]) b = q;
             if (b != type || run >= LONG[b] || (b == MOVE && !stay)) { head = len; byte(FIRST[b]); type = b; run = 0; if (b == MOVE) { byte(bl & 255), byte(by & 255); vl = bl, vy = by; } bytes_of[b] += b == MOVE ? 3 : 1; }
             run++; put[head] = (uint8_t)(FIRST[b] + run - 1); count[b]++; if (b != SKIP) any = 1;
@@ -216,26 +219,41 @@ static void train(void) { // the 256 shapes blocks have most often, weighted by 
     for (int q = 0; q < NC; q++) { int i = q; for (; i && times[most[i - 1]] < times[q]; i--) most[i] = most[i - 1]; most[i] = q; }
     for (int q = 0; q < NC; q++) for (int j = 0; j < 16; j++) book[q][j] = (uint8_t)lrintf(c[most[q]][j]);
 }
+// The way back to the first picture. What comes after it was made for the first picture as the screen had it (begin), so exactly that one has to return.
+// Repairing all small differences in the closing picture alone would change every strip at once, too much for the screen in one step. So the last pictures
+// take some strips each: from its turn on, a block that stays as it is until the end already becomes the one of begin.
+static uint16_t begin[ST * 4][H];
+static uint16_t rest[ST][BL]; // from which picture on a block may become the one of begin
+static int closing(void) { return frames / 3 < 16 ? frames / 3 : 16; }
+static void plan_close(void) {
+#pragma omp parallel for
+    for (int s = 0; s < ST; s++) for (int k = 0; k < BL; k++) {
+        uint8_t o[16][3]; block_of(src[0], s, k, o); int most = against(o, begin, s * 4, k * 4) * 3 / 2 + 16 * 30, i = frames, first = frames - closing();
+        while (i > first) { block_of(src[i - 1], s, k, o); if (against(o, begin, s * 4, k * 4) > most) break; i--; }
+        int turn = first + s * closing() / ST;
+        rest[s][k] = (uint16_t)(i > turn ? i : turn);
+    }
+}
+static void take_begin(int i) { // puts begin into picture i where it is due; i = frames: everywhere, into the first one
+    for (int s = 0; s < ST; s++) for (int k = 0; k < BL; k++) {
+        if (!(exact[s][k] = i >= rest[s][k])) continue;
+        for (int l = 0; l < 4; l++) for (int y = 0; y < 4; y++) { int v[3]; rgb(begin[s * 4 + l][k * 4 + y], v); for (int c = 0; c < 3; c++) src[i % frames][s * 4 + l][k * 4 + y][c] = (uint8_t)v[c]; }
+    }
+}
 static void w32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
 int main(int n, char **a) {
     if (n < 5) return fprintf(stderr, "pack IN.rgb OUT.ozf FPS QUALITY [CHECK.rgb]\n"), 1;
     FILE *f = fopen(a[1], "rb"); if (!f) return perror(a[1]), 1;
-    fseek(f, 0, SEEK_END); long size = ftell(f); rewind(f); frames = (int)(size / (W * H * 3)); lam = atof(a[4]);
+    fseek(f, 0, SEEK_END); long size = ftell(f); rewind(f); frames = (int)(size / (W * H * 3)); price = atof(a[4]);
     uint8_t *in = malloc(W * H * 3); src = malloc((size_t)frames * sizeof *src);
     for (int i = 0; i < frames && fread(in, W * H * 3, 1, f) == 1; i++) for (int l = 0; l < W; l++) for (int y = 0; y < H; y++) memcpy(src[i][l][y], in + (y * W + W - 1 - l) * 3, 3);
     fclose(f); make_still(); train();
     uint32_t *at = malloc(4 * (size_t)(frames + 2)); FILE *c = n > 5 ? fopen(a[5], "wb") : 0; double se = 0; int worst = 0; double low = 99;
     for (int i = 0; i <= frames; i++) { // the last one leads from the last picture back to the first
         at[i] = (uint32_t)len;
-        static uint16_t begin[ST * 4][H];
-        double q = lam;
-        if (i == frames) { // what comes after was made for the first picture as it was then: exactly that one again
-            for (int l = 0; l < W; l++) for (int y = 0; y < H; y++) { int v[3]; rgb(begin[l][y], v); for (int k = 0; k < 3; k++) src[0][l][y][k] = (uint8_t)v[k]; }
-            lam = 1e-4;
-        }
+        if (i && i >= frames - closing()) take_begin(i);
         int b = frame_out(src[i % frames], i && i < frames ? src[i - 1] : 0, !i);
-        lam = q;
-        if (!i) memcpy(begin, buf, sizeof buf);
+        if (!i) memcpy(begin, buf, sizeof buf), plan_close();
         if (i == frames && memcmp(begin, buf, sizeof buf)) return fprintf(stderr, "the film does not close\n"), 1;
         if (i && b > worst) worst = b; double e = 0;
         for (int l = 0; l < W; l++) for (int y = 0; y < H; y++) { int v[3]; rgb(buf[l][y], v); for (int k = 0; k < 3; k++) e += (v[k] - src[i % frames][l][y][k]) * (v[k] - src[i % frames][l][y][k]); }
@@ -250,6 +268,6 @@ int main(int n, char **a) {
     for (int q = 0; q < NC; q++) for (int l = 0; l < 4; l++) fputc(book[q][l * 4] | book[q][l * 4 + 1] << 2 | book[q][l * 4 + 2] << 4 | book[q][l * 4 + 3] << 6, f);
     for (int i = 0; i < frames + 2; i++) w32(f, top + at[i]);
     fwrite(put, len, 1, f); fclose(f);
-    printf("%s q=%g: %d pictures, %.2f MB, %.1f KB a picture (most %.1f), first %.1f KB, %.1f dB (worst %.1f)\n", a[2], lam, frames, (top + len) / 1048576., (len - at[1]) / 1024. / frames, worst / 1024., at[1] / 1024., 10 * log10(65025. / (se / (frames + 1.) / (W * H * 3))), low);
+    printf("%s q=%g: %d pictures, %.2f MB, %.1f KB a picture (most %.1f), first %.1f KB, %.1f dB (worst %.1f)\n", a[2], price, frames, (top + len) / 1048576., (len - at[1]) / 1024. / frames, worst / 1024., at[1] / 1024., 10 * log10(65025. / (se / (frames + 1.) / (W * H * 3))), low);
     for (int q = 0; q < KINDS; q++) printf("  %-9s %5.1f %% of blocks, %6.2f KB a picture\n", NAME[q], 100. * count[q] / ((frames + 1.) * ST * BL), bytes_of[q] / 1024. / frames);
 }

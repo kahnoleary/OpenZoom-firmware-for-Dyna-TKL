@@ -117,7 +117,7 @@ Command 0x39 with the new value **5**, sent by the keyboard, also understood by 
 |---|---|
 | Open | the page goes out of focus in 0.2 s; the menu comes forward from 0.09 s on, in 0.26 s |
 | Turn | the pages follow the knob on a spring, there after about 0.25 s |
-| End of the list | gives way a little and returns |
+| End of the list | goes on with the first page (and from the first back to the last): the list rolls there on the same spring |
 | Select, Back | the menu fades in 0.13 s, then the page comes into focus in 0.2 s |
 | Home at once | the same way out, to the home page |
 

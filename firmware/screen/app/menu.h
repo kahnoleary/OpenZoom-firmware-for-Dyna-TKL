@@ -920,10 +920,10 @@ TH_CODE static int mn_nav(uint8_t dir, int may_open) {
         mn_go      = 0;
     } else if (mn_go) {
         uint32_t last = mn_pages() - 1u;
-        if (dir == 2u ? mn_sel < last : mn_sel > 0u) {
-            mn_sel = (uint8_t)(dir == 2u ? mn_sel + 1u : mn_sel - 1u);
+        if (dir == 2u) { // past the end: back to the first page, and the other way round
+            mn_sel = (uint8_t)(mn_sel < last ? mn_sel + 1u : 0u);
         } else {
-            mn_vel += dir == 2u ? 420 : -420; // the end: it gives way a little and returns
+            mn_sel = (uint8_t)(mn_sel ? mn_sel - 1u : last);
         }
     }
     mn_kick();

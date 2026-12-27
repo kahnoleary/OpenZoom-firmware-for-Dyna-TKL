@@ -3,6 +3,7 @@
 //   scene_host play THEME OUT.raw MS "ms:what=value ..."   what the display shows 60 times a second (raw RGB565, the panel's order); prints how much was drawn
 //   scene_host check THEME SEED STEPS                      random changes: after every step the display must show what drawing everything anew gives
 //   scene_host shot THEME SEED N OUT.raw                 N random moments with everything at rest; prints the state, for the app's preview (scene_view.py)
+//   scene_host swap THEME NEXT STEPS OUT.raw               NEXT takes the place of THEME after so many steps: what the display shows then
 //   scene_host damage THEME SEED N                         random bytes changed: nothing may be read or written wrongly
 #include <stdint.h>
 #define TH_SCENE
@@ -73,6 +74,22 @@ int main(int argc, char **argv) {
             memcpy(img, good, size);
         }
         printf("%u damaged ones were played\n", played);
+        return 0;
+    }
+    if (!strcmp(argv[1], "swap")) { // after so many steps another theme comes to the same place
+        th_page_paint(0);
+        th_draw(&S, 0, 1);
+        for (int k = atoi(argv[4]); k; k--) step(1);
+        f = fopen(argv[3], "rb");
+        size = (uint32_t)fread(img, 1, size, f); // not larger than the first
+        fclose(f);
+        if (!th_valid(img, size)) return 3;
+        th_use(img, size);
+        th_page_paint(0);
+        th_draw(&S, 0, 1);
+        FILE *out = fopen(argv[5], "wb");
+        for (int k = 0; k < 9; k++) step(1), fwrite(lcd, sizeof lcd, 1, out);
+        fclose(out);
         return 0;
     }
     if (!strcmp(argv[1], "shot")) {

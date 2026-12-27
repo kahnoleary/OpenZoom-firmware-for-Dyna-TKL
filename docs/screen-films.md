@@ -70,6 +70,9 @@ how many) and what the kind needs:
 | 0xF0 | two pairs, one for two lines each | 8 |
 | 0xF8 | every pixel | 8 |
 
+What follows the closing picture was made for the first picture exactly as the screen had it, so exactly that one has to return. The last 16 pictures each repair some strips
+on the way there, so that the closing one is no heavier than the others.
+
 A pair of colours gives four: both, and two in between (5:3 and 3:5). The exact reader is `firmware/screen/app/film.h`; the same in Python is
 `pc-app/openzoom_app/film.py`; the writer is `tools/film/pack.c`. `firmware/screen/app/test/test_film.py` checks that all three agree and that
 damaged films do no harm.
