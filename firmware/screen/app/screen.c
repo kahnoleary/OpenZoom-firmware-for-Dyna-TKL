@@ -2718,13 +2718,15 @@ TH_CODE __attribute__((noinline)) static void app(void) {
     pa_write(PA2, 1);
     tick_poll();
     lcd_at = ms_now; // the display's reset begins (lcd_reset_step)
-    ble_psram_ok = (uint8_t)ble_psram_up();
+    ble_power_first(); // the PSRAM's supply gets the whole start of the display to settle
     self_test(); // before the radio exists, and while the display has to be waited for anyway: the first page is drawn at 96 MHz
     PERF_PATH_LOAD();
     clk_auto = clk_mhz == 96u;
     PERF_BOOT(4);
     lcd_init();
     PERF_BOOT(0);
+    clk_normal(); // the PSRAM is set up at 48 MHz; clk_task goes to 96 again
+    ble_psram_ok = (uint8_t)ble_psram_start();
 #else
     lcd_init();
     PERF_BOOT(0);
