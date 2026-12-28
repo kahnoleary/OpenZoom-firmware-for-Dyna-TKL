@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The screen's start: the PSRAM's supply.   python -m pytest firmware/screen/app/test/test_start.py
+"""The screen's start: the PSRAM's supply, and the flash reads after a crash.   python -m pytest firmware/screen/app/test/test_start.py
 (needs a gcc for the PC)"""
 import os
 import re
@@ -47,3 +47,12 @@ def test_supply_before_the_first_command(host):
 def test_a_psram_that_gives_back_something_else_is_not_used(host):
     s = start(host, 0, 1, 0x0C, "broken")
     assert not s["psram_ok"] and s["tries"] == 3
+
+
+@pytest.mark.parametrize("mode, delays, report", [(1, 0x0C, 0x0C21), (3, 0x06, 0x0613)])   # as two modules report them (0x78 00 F4 05)
+def test_flash_reads_after_a_crash(host, mode, delays, report):
+    s = start(host, 0, mode, delays)
+    assert (s["report"], s["mode"]) == (report, mode)       # a normal start: fast, as before
+    for crashes in (1, 2, 3, 255):
+        s = start(host, crashes, mode, delays)
+        assert (s["report"], s["mode"]) == (0, 0), "after a crash the ROM's set-up stays"

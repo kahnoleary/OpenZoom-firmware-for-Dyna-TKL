@@ -1925,7 +1925,9 @@ TH_CODE static void self_test(void) {
     __asm__ volatile("dsb\n isb" ::: "memory");
     clk_test();
 #ifdef BLE
-    fl_test();
+    if (!crash.n) { // the fast reads may be what crashed: they pass the test on some modules and go wrong later
+        fl_test();
+    }
 #endif
     bl_apply(); // the backlight PWM follows the clock
 }
