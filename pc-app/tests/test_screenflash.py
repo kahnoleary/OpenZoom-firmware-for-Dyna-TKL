@@ -85,6 +85,7 @@ class Keyboard:
             self.step, self.data_ok, r[2] = F.WAIT_WRITE, False, 1
         elif sub == 12 and self.step == F.OPEN:
             a, n = word(2), word(6)
+            assert n <= F.CHUNK, "the module takes over 10 s for more than this: the keyboard gives up"
             self.data = hashlib.md5(bytes(self.flash[a:a + n]).ljust(n, b"\xff")).digest()
             self.data_ok, self.step, r[2] = False, F.WAIT_HASH, 1
         elif sub == 10 and self.step == F.OPEN:
@@ -121,6 +122,13 @@ def run(kb, image=IMAGE, **kw):
     log = []
     kw.setdefault("sleep", lambda s: None)
     return F.flash(kb, image, lambda f, t: log.append((f, t)), **kw), log
+
+
+def test_a_second_try_from_the_makers_firmware_finds_the_backup_again(tmp_path):
+    run(Keyboard(STOCK), backup_dir=str(tmp_path))
+    kb = Keyboard(STOCK)                                                          # the same module again: the backup is only checked
+    result, _ = run(kb, backup_dir=str(tmp_path))
+    assert bytes(kb.flash) == IMAGE and len(F.full_backups(str(tmp_path))) == 1
 
 
 def test_an_update_from_somebody_elses_firmware_saves_it_first(tmp_path):

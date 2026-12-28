@@ -348,15 +348,22 @@ def full_backup(rom, folder, progress, cancelled, when=time.strftime):
     """Saves the module's whole flash. -> the file. A backup of this module that is already there is kept (told by 1 MB of the maker's
     data). Blank pieces are not read, only checked. An interrupted run goes on where it stopped: every piece is compared with the
     module's own checksum."""
-    probe = (0x80000, 0x100000)
     have = full_backups(folder)
-    if have:
-        now = rom.md5(*probe)
+    # 1 MB of the maker's data, in pieces: the module hashes about 80 KB a second, and the keyboard gives up on one answer after 10 s
+    for a in range(0x80000, 0x180000, CHUNK):
+        if not have:
+            break
+        if cancelled():
+            raise Cancelled("Cancelled. Nothing was written to the screen.")
+        now, same = rom.md5(a, CHUNK), []
         for path in have:
             with open(path, "rb") as f:
-                f.seek(probe[0])
-                if _md5(f.read(probe[1])) == now:
-                    return path
+                f.seek(a)
+                if _md5(f.read(CHUNK)) == now:
+                    same.append(path)
+        have = same
+    if have:
+        return have[0]
     os.makedirs(folder, exist_ok=True)
     part = os.path.join(folder, FULL_PREFIX + "unfinished.part")
     if not os.path.exists(part) or os.path.getsize(part) != FLASH_SIZE:
